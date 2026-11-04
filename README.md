@@ -120,25 +120,13 @@ Message Content, Server Members and Presence intents on the Bot page.
 
 ## Configuration
 
-Settings resolve as environment (`.env`) → `config.json` → `src/constants/defaults.py`.
-Only the token belongs in `.env`; everything else lives in `config.json`.
+The token lives only in `.env` (`DISCORD_TOKEN`, mode 600); everything else lives in
+`data/config.json`, which the bot creates from `src/constants/defaults.py` on first start.
+Runtime state — subscriptions, webhooks, wishlists, price history — sits in the same
+`data/` directory (`NEKO_DATA_DIR`).
 
-| Key | Default | Purpose |
-|---|---|---|
-| `DISCORD_TOKEN` | — (required, `.env`) | Bot token. Startup aborts with `No Discord token found in .env` when empty. |
-| `MIN_DISCOUNT` | `50` | Minimum discount percentage considered a deal. |
-| `SCAN_LIMIT` | `100` | Results requested per store per scan (hard cap 100). |
-| `CACHE_TTL` | `3600` | Seconds a cache entry stays valid before a re-scan. |
-| `UPDATE_HOUR` | `9` | Hour (0–23, process timezone) of the daily channel push. `AUTO_PROMO_TIME` (`"09:00"`) is kept for compatibility and is not read by the scheduler. |
-| `DEFAULT_REGION` | `us` | Fallback price region until a user sets one with `/setregion`. |
-| `ADMIN_CHANNEL_ID` | `null` | Channel that receives log mirrors and feedback. Logging stays file-only when unset. |
-| `ADMIN_IDS` | `[]` | Discord user IDs allowed to run admin commands outside a guild context. |
-| `UI_THEME` | `colorful` | Embed theme: `colorful`, `dark` or `minimal`. |
-
-`config.json` also holds runtime state written by the bot: `SUBSCRIBED_CHANNELS`,
-`WEBHOOKS`, `LEADERBOARD`, `USER_LANGUAGES`, `RATE_LIMIT`, `CACHE_CLEANUP_DAYS`
-and `LOG_LEVEL`. Per-user preferences and wishlists live in
-`user_settings.json`, `global_settings.json` and `wishlists.json`.
+Every key, its default, which command changes it and which keys are inert leftovers is in
+[docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Development
 
@@ -149,10 +137,10 @@ make coverage   # pytest with coverage on src/
 make fmt        # ruff format and autofix
 ```
 
-The suite has 40 unit tests covering models, locales, config defaults, the rate
-limiter and scheduler time math; no network or Discord connection is required.
-Command-tree regressions are pinned in `tools/baseline_commands.json` and
-refreshed with `tools/dump_commands.py`.
+The suite has 665 tests and needs no network or Discord connection: recorded store
+payloads are replayed from `tests/fixtures/`, the slash command tree is compared against
+`tools/baseline_commands.json`, and `NEKO_DATA_DIR` points at a temporary directory per
+test.
 
 ## Deployment
 
@@ -170,8 +158,10 @@ src/cogs/          one Cog per command group
 src/services/      fetching, scheduling, notifications, price history
 src/api/           Steam, Epic and GOG clients over a shared HTTP base
 src/models/        Deal / WishlistItem dataclasses
-src/ui/            embed pagination
-src/utils/         config, logging, cache, rate limiting, security
+src/ui/            pagination, autocomplete, views, embeds
+src/content/       static copy (help text)
+src/config/        runtime paths (NEKO_DATA_DIR, legacy migration)
+src/utils/         config, logging, rate limiting, security
 src/locales/       en / id message catalogues
 ```
 
@@ -180,9 +170,11 @@ loading, background tasks and the failure model.
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md)
-first: commands stay in `src/cogs/`, store logic in `src/api/`, user-facing
-strings in `src/locales/`, and `make check` must pass.
+Issues and pull requests are welcome. Read
+[docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) first: commands stay in `src/cogs/`, store
+parsing only in `src/api/`, user-facing strings in `src/locales/`, and `make check` must
+pass. Operating the bot on a server is covered in
+[docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## License
 
@@ -190,8 +182,8 @@ MIT.
 
 ## Credits
 
-Built on [discord.py](https://github.com/Rapptz/discord.py),
-[aiohttp](https://github.com/aio-libs/aiohttp), [pandas](https://pandas.pydata.org/)
-and [openpyxl](https://openpyxl.readthedocs.io/). Deal data comes from the
+Built on [discord.py](https://github.com/Rapptz/discord.py) and
+[aiohttp](https://github.com/aio-libs/aiohttp); the cache is SQLite via the standard
+library. Deal data comes from the
 public Steam, Epic Games Store and GOG catalog endpoints; this project is not
 affiliated with any of those stores.

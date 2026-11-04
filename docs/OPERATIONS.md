@@ -1,0 +1,125 @@
+# Operations
+
+Runbook for the bot on the VPS. Everything here assumes:
+
+- project root `/home/boxd/projects/neko-discount`
+- systemd unit `neko-discount.service`, `User=boxd`, `TZ=Asia/Jakarta`
+- state in `data/` (`NEKO_DATA_DIR`), logs in `logs/bot.log` and the journal
+
+## Restart / stop / status
+
+```bash
+sudo systemctl restart neko-discount
+systemctl is-active neko-discount
+sudo journalctl -u neko-discount -n 50 --no-pager
+```
+
+A healthy start ends with these lines in the journal:
+
+```
+Loaded cog extension: <cog>            (x18)
+Slash commands synced: 39 commands
+Bot NekoDiscount#5192 is active!
+```
+
+If the journal stops before `is active!`, read the traceback above those lines. The
+process is `Restart=always`, so a crash loop shows as repeated start blocks; fix the
+cause rather than stopping the unit.
+
+## Health checks
+
+```bash
+NEKO_DATA_DIR=/home/boxd/projects/neko-discount/data .venv/bin/python -m src.healthcheck
+```
+
+Exit 0 means healthy, exit 1 means at least one check failed; the human output prints one
+line per check. Flags:
+
+- `--json` — one line `HEALTHCHECK_JSON {...}` plus the usual log noise; parse the
+  sentinel, not the whole stdout.
+- `--no-network` — skip the per-store probes (token, data dir, cache, heartbeat only).
+- `--region id` — probe prices for a different region.
+
+Checks: `token`, `data_dir`, `cache`, `gateway_heartbeat`, `steam_store`, `epic_store`,
+`gog_store`. `gateway_heartbeat` fails when `data/gateway_heartbeat.json` is older than
+900 seconds — that is the signal that the gateway session died while the process lives.
+
+## Watchdog
+
+`scripts/neko-watchdog.sh` runs every 15 minutes from Hermes cron. It prints nothing when
+the unit is up and the healthcheck passes; on a running-but-unhealthy bot it prints
+
+```
+🟠 neko-discount is running but unhealthy (healthcheck exit 1)
+- gateway_heartbeat: stale: ...
+```
+
+The systemd unit itself carries `OnFailure=neko-discount-alert.service`, which handles a
+dead unit independently of the cron job.
+
+## Log events worth grepping
+
+| Event | Meaning |
+| --- | --- |
+| `deals_fetch_started` / `deals_fetched` | a pipeline run started / how many deals and how many stores failed |
+| `<store>_fetch_failed` | that store raised `StoreError`; the other stores still returned data |
+| `deals_by_store` | per-store counts after enrichment |
+| `deal_filter_applied` | `search_term` / `genre` / `min_discount` filter, matched vs total |
+| `cache_hit` / `cache_miss` / `cache_stored` | cache decisions, with key and deal count |
+| `cache_recovered` | the sqlite file was corrupt, quarantined and rebuilt |
+| `cache_cleared` | cache emptied (e.g. after a region change) |
+| `gateway_heartbeat` (healthcheck) | age of the last heartbeat |
+| `heartbeat_write_failed` | heartbeat could not be written; check `data/` permissions |
+
+```bash
+sudo journalctl -u neko-discount --since "1 hour ago" --no-pager | grep -E 'fetch_failed|cache_recovered|Traceback'
+```
+
+## Common failures
+
+- **Bot online, commands time out.** Gateway session dead. `python -m src.healthcheck`
+  reports `gateway_heartbeat: stale`; restart the unit.
+- **`/cek` returns nothing.** Check `deals_fetched` for `failed_stores`, then
+  `deal_filter_applied filter=min_discount value=N`. `MIN_DISCOUNT` is operator-set
+  (`/setdiscount`); a high value filters almost everything out.
+- **Prices in the wrong currency.** The region is per user (`/setregion`); a change clears
+  the cache. If the cache was restored from a backup, clear it.
+- **`journalctl` shows `kept the data copy`.** A legacy state file existed in the project
+  root while a copy already lived in `data/`. The `data/` copy wins; the root copy stays.
+  Delete the root copy once the content looks right.
+- **Unit restarts every 10s.** Read the traceback: `Environment` is `TZ` +
+  `NEKO_DATA_DIR`, `DISCORD_TOKEN` comes from `.env`. A missing/invalid token fails before
+  any cog loads.
+
+## Token rotation
+
+The token lives only in `.env` (mode 600), never in `config.json`.
+
+```bash
+cd /home/boxd/projects/neko-discount
+read -rs NEW_TOKEN            # paste, no echo, no shell history
+python3 - "$NEW_TOKEN" <<'PY'
+import pathlib, sys
+p = pathlib.Path(".env")
+lines = [f"DISCORD_TOKEN={sys.argv[1]}\n" if line.startswith("DISCORD_TOKEN=") else line for line in p.read_text().splitlines(keepends=True)]
+p.write_text("".join(lines)); p.chmod(0o600)
+PY
+unset NEW_TOKEN
+sudo systemctl restart neko-discount
+```
+
+`./setup.sh` performs the same update interactively and then waits for `is active!`.
+
+## Backup / restore
+
+State that matters: `data/config.json`, `data/user_settings.json`,
+`data/global_settings.json`, `data/wishlists.json`, `data/feedback.json`,
+`data/price_history.json`. The cache (`data/deals_cache.sqlite3`) is disposable.
+
+```bash
+tar czf ~/neko-state-$(date +%F).tgz -C /home/boxd/projects/neko-discount/data \
+  config.json user_settings.json global_settings.json wishlists.json feedback.json price_history.json
+```
+
+Stop the unit before restoring, and keep the previous `data/` as
+`data/backup-<timestamp>/` — the start-up migration already uses that naming.
