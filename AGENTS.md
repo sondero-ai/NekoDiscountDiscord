@@ -1,0 +1,134 @@
+# AGENTS.md — NekoDiscount
+
+Project instructions for AI coding agents (Hermes, Claude Code, Codex, Cursor). Keep this
+file short: it is injected into the system prompt on every turn, and Hermes truncates any
+context file over the configured cap (20k chars minimum).
+
+## What this is
+
+`NekoDiscount` — a single-process Discord bot that scrapes Steam, Epic Games Store and GOG
+for discounts and free games, caches the result, and serves it through 39 slash commands
+plus a daily push into subscribed channels. Private repo: `sondero-ai/NekoDiscountDiscord`,
+branch `main`, bot identity `NekoDiscount#5192`.
+
+## Environment
+
+- Python **3.12** via `uv` in `.venv/` — 3.13+ breaks the dev extras pin. Never use system
+  `python3` for project commands.
+- Entry point `main.py`; the bot runs under systemd unit `neko-discount.service`
+  (`User=boxd`, `TZ=Asia/Jakarta`, `Environment=NEKO_DATA_DIR=<project>/data`).
+- Secrets live in `.env` (`DISCORD_TOKEN` only, mode 600). Settings live in
+  `data/config.json` — never put a credential there.
+- Runtime state (`config.json`, `user_settings.json`, `wishlists.json`, `feedback.json`,
+  `price_history.json`, `deals_cache.sqlite3`, `gateway_heartbeat.json`) is in
+  `NEKO_DATA_DIR`, default `<project>/data`, and is git-ignored.
+
+## Commands
+
+```bash
+make install     # uv venv (3.12) + runtime and dev dependencies
+make check       # ruff lint + ruff format --check + mypy + pytest — what CI runs
+make test        # pytest only
+make run         # run the bot in the foreground (needs .env)
+
+.venv/bin/python -m src.healthcheck              # exit 0 healthy / 1 unhealthy
+.venv/bin/python -m src.healthcheck --no-network # token, data dir, cache, heartbeat only
+.venv/bin/python tools/update_store_golden.py --check   # golden fixture freshness
+
+sudo systemctl restart neko-discount && systemctl is-active neko-discount
+sudo journalctl -u neko-discount -n 50 --no-pager
+```
+
+A healthy start ends with `Loaded cog extension: ...` (×18), `Slash commands synced: 39
+commands`, `Bot NekoDiscount#5192 is active!`. Never report a restart as successful without
+seeing those lines.
+
+GitHub CLI: use `/usr/bin/gh` (the `/usr/local/bin/gh` wrapper is unauthenticated). Pushing
+a commit that touches `.github/workflows/*` requires the token to carry the `workflow`
+scope.
+
+## Layout
+
+```
+main.py                  dotenv + logging + data-dir migration, then run_bot()
+src/bot.py               NekoBot(commands.Bot): cog loading, tree sync, tree.on_error
+src/cogs/                one Cog per command group — wiring and responses only
+src/services/            business logic: pipeline, filters, cache, scheduler, notifications,
+                         wishlist, leaderboard, user_preferences, price_history
+src/api/                 one HTTP + parsing client per store, over BaseAPIClient
+src/models/              Deal / WishlistItem dataclasses
+src/ui/                  Discord-facing helpers: pagination, autocomplete, views, embeds
+src/content/             static copy (help text, command descriptions)
+src/config/paths.py      NEKO_DATA_DIR resolution + legacy state migration
+src/utils/               config, logging, rate limiting, security, themes
+src/constants/           endpoints, colours, emojis, defaults
+src/locales/             en / id message catalogues
+tests/                   pytest suite + recorded API fixtures
+tools/                   dump_commands.py, baseline_commands.json, update_store_golden.py
+docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING
+```
+
+## Rules
+
+1. **One parser per store.** Store JSON is parsed only in `src/api/{steam,epic,gog}_client.py`.
+   A second implementation is how two contradicting "is this game free" rules appeared.
+2. **Cogs wire, services decide.** Validation and persistence belong in `src/services/`
+   (`user_preferences.py` for settings), Discord presentation in `src/ui/`, static copy in
+   `src/content/`.
+3. **No module over 350 lines.** Split by responsibility: state/loop, sending, formatting.
+4. **Log events are `snake_case`, no emoji, one line per outcome** — `log_event(logger,
+   "cache_miss", key=key)`. Greppability is the reason the format exists; user-facing emoji
+   stay in strings sent to Discord.
+5. **Errors carry their class.** Clients raise `StoreError` / `StoreRateLimited` /
+   `StoreSchemaChanged` (`src/api/errors.py`); the pipeline catches per store, logs
+   `<store>_fetch_failed`, and returns the partial result. No blanket `except Exception` in
+   a client or a cog.
+6. **Credentials never leave `.env`.** Never echo, log or store one; `/reload_config` masks
+   values by key name (`src/utils/config_display.py`).
+7. **Never change a slash command name, description or parameter.** Users see those strings;
+   the baseline is the contract (see gates).
+
+## Gates — both must stay green
+
+- `tests/test_store_golden.py` replays recorded Steam/Epic/GOG payloads (`tests/fixtures/`)
+  through clients → pipeline → filters and compares byte-for-byte with
+  `tests/fixtures/expected_deals.json`. After an intentional change:
+  `python tools/update_store_golden.py`, then **review the diff** — it means user-visible
+  output changed.
+- `tools/dump_commands.py` prints the command tree without connecting to Discord; compare
+  against `tools/baseline_commands.json` (39 commands, same order).
+
+`tests/conftest.py` sets `NEKO_DATA_DIR` to a per-test temp dir, so tests never touch
+`data/`. Test files are named after the module they cover (`test_cogs_<cog>.py`).
+
+## Never do
+
+- Rename or re-describe a slash command, or change its parameters, without regenerating the
+  baseline.
+- Move an analysis-only dependency (`pandas`, `openpyxl`) into the runtime dependencies —
+  they belong to the `dev` extra; the cache is SQLite via the standard library.
+- Hand-edit live state in `data/` (a stale 65-byte `config.json` once made the bot boot with
+  zero subscriptions); stop the unit first and keep a `data/backup-<ts>/`.
+- Recreate a per-process singleton (`WishlistManager()`, `deal_cache`) — imports must share
+  one instance or writes overwrite each other.
+- Commit `.env`, `data/`, `coverage.xml`, `.coverage`, or any VPS-specific path/credential.
+- Force-push `main` or rewrite pushed history.
+- Write a "healthy" report without command output: state the exit code, the healthcheck
+  result or the journal lines behind the claim.
+
+## Semantics worth knowing
+
+- A game is free only when Epic reports `discountPercentage == 0` or `discountPrice == 0`;
+  a 100%-off label on a paid promotion is a discount, not a giveaway.
+- `MIN_DISCOUNT` (operator-set, default 50) filters `/cek`, `/toko` and the genre listing;
+  cache keys include the threshold (`min{n}`), and a region change clears the cache because
+  prices carry their currency.
+- The daily push uses `UPDATE_HOUR` (default 09:00 WIB). Keys in `config.json` that nothing
+  reads: `CACHE_TTL`, `CACHE_CLEANUP_DAYS`, `DEFAULT_REGION`, `AUTO_PROMO_TIME`,
+  `DEBUG_MODE`, `DEBUG_INTERVAL`, `LOG_LEVEL` (see `docs/CONFIGURATION.md`).
+
+## More detail
+
+`docs/ARCHITECTURE.md` (request path, failure model), `docs/OPERATIONS.md` (runbook, log
+events, healthcheck, CI watcher), `docs/CONFIGURATION.md` (every key), and
+`docs/CONTRIBUTING.md` (the same rules with rationale).
