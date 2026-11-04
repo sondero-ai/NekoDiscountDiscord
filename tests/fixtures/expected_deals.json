@@ -1,4 +1,28 @@
 {
+  "epic_free_id": [
+    {
+      "discount_percent": 40,
+      "duration": "Promo sampai 10 Nov 2026",
+      "free_until": null,
+      "genres": "Unknown",
+      "is_free": false,
+      "price": "Diskon 40% - Rp224.850",
+      "store": "Epic Games",
+      "thumbnail": "https://cdn1.epicgames.com/offer/ca3a9d16d131478c97fd56c138a6511a/EGS_LISATheDefinitiveEdition_DingalingProductions_Bundles_S2_1200x1600-4a9b4fc6e06e8aff136c1a3cf18292ae",
+      "title": "LISA: The Definitive Edition"
+    },
+    {
+      "discount_percent": 100,
+      "duration": "Gratis sampai 05 Nov 2026",
+      "free_until": "2026-11-05",
+      "genres": "Unknown",
+      "is_free": true,
+      "price": "Gratis!",
+      "store": "Epic Games",
+      "thumbnail": "https://cdn1.epicgames.com/spt-assets/9ab7eaaeb2f041969b350955b789f0f7/sorry-were-closed-1orqh.png",
+      "title": "Sorry We're Closed"
+    }
+  ],
   "epic_free_us": [
     {
       "discount_percent": 40,
@@ -21,6 +45,208 @@
       "store": "Epic Games",
       "thumbnail": "https://cdn1.epicgames.com/spt-assets/9ab7eaaeb2f041969b350955b789f0f7/sorry-were-closed-1orqh.png",
       "title": "Sorry We're Closed"
+    }
+  ],
+  "gog_catalog_id": [
+    {
+      "app_id": "1456460669",
+      "discount_percent": 30,
+      "genres": "Role-playing, Turn-based, Fantasy",
+      "price": "Rp\u00a0490.000",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/baldurs_gate_iii",
+      "thumbnail": "https://images.gog-statics.com/6f504c7fd4dcfb1bf964624f44b590390c88111d9fac6c0d0365f2c57b700a06.jpg",
+      "title": "Baldur's Gate 3"
+    },
+    {
+      "app_id": "1207658787",
+      "discount_percent": 50,
+      "genres": "Strategy, Turn-based, Fantasy",
+      "price": "Rp\u00a088.900",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/heroes_of_might_and_magic_3_complete_edition",
+      "thumbnail": "https://images.gog-statics.com/869b56a1048405d97f48358ea537af2c08c9d8cd508f8e4a82883bf8eafad361.jpg",
+      "title": "Heroes of Might and Magic\u00ae 3: Complete"
+    },
+    {
+      "app_id": "1403000599",
+      "discount_percent": 90,
+      "genres": "Action, TPP, Stealth",
+      "price": "Rp\u00a035.900",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/saboteur",
+      "thumbnail": "https://images.gog-statics.com/73e1e18ff0507c16b512f226306c16b638551739caec59fb0ab66cfb10a07ab6.jpg",
+      "title": "The Saboteur\u2122"
+    },
+    {
+      "app_id": "1207659026",
+      "discount_percent": 83,
+      "genres": "Strategy, Building, Managerial",
+      "price": "Rp\u00a018.000",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/theme_hospital",
+      "thumbnail": "https://images.gog-statics.com/94faf5f81ac14ece133b4953a64ca80765e571b12d069d31f577b308d6bea1a4.jpg",
+      "title": "Theme Hospital\u2122"
+    },
+    {
+      "app_id": "1207658930",
+      "discount_percent": 85,
+      "genres": "Role-playing, Action, Fantasy",
+      "price": "Rp\u00a034.900",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/the_witcher_2",
+      "thumbnail": "https://images.gog-statics.com/e19cac8a80476f260cc9477d54230e406107f2f61a983239af4a79f3aa84a5cc.jpg",
+      "title": "The Witcher 2: Assassins of Kings Enhanced Edition"
+    },
+    {
+      "app_id": "1091409855",
+      "discount_percent": 95,
+      "genres": "Role-playing, Fantasy, Survival",
+      "price": "Rp\u00a021.000",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/outward_definitive_edition",
+      "thumbnail": "https://images.gog-statics.com/694f7a235b6e90cfc600cef9dd900945d1196938ccd63b251a7da20937070e2f.jpg",
+      "title": "Outward Definitive Edition"
+    },
+    {
+      "app_id": "1159880091",
+      "discount_percent": 90,
+      "genres": "Action, Adventure, Platformer",
+      "price": "Rp\u00a016.900",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/owlboy",
+      "thumbnail": "https://images.gog-statics.com/394d88be489b73934c27996712242a9c442bc8027d97648292cde775101310bb.jpg",
+      "title": "Owlboy"
+    },
+    {
+      "app_id": "1207658713",
+      "discount_percent": 80,
+      "genres": "Strategy, Historical, Building",
+      "price": "Rp\u00a035.900",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/stronghold_crusader",
+      "thumbnail": "https://images.gog-statics.com/f72fcb3b8be7e1c12e92ca10ecb139563d0b422a6c3d0734ddce531f9ba48cbd.jpg",
+      "title": "Stronghold Crusader HD"
+    },
+    {
+      "app_id": "1207658924",
+      "discount_percent": 85,
+      "genres": "Role-playing, Action, Fantasy",
+      "price": "Rp\u00a013.900",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/the_witcher",
+      "thumbnail": "https://images.gog-statics.com/32385c2c39b8715a9ccfb159ed481b55503b96526b00866f75a4af48461615a5.jpg",
+      "title": "The Witcher: Enhanced Edition"
+    },
+    {
+      "app_id": "1296467424",
+      "discount_percent": 85,
+      "genres": "Action, Adventure, Survival",
+      "price": "Rp\u00a020.000",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/mad_max",
+      "thumbnail": "https://images.gog-statics.com/cfb7697b64727668af4dc87066973794cc92ee673046848d2c1304784500fab3.jpg",
+      "title": "Mad Max"
+    },
+    {
+      "app_id": "1214553287",
+      "discount_percent": 75,
+      "genres": "Action, Adventure, Fantasy",
+      "price": "Rp\u00a061.900",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/legacy_of_kain_soul_reaver_12_remastered",
+      "thumbnail": "https://images.gog-statics.com/c30849500f365add6f20c7bc8601b46e15b4469e42368490c7dfe43d735973ae.jpg",
+      "title": "Legacy of Kain\u2122 Soul Reaver 1&2 Remastered"
+    },
+    {
+      "app_id": "1207658805",
+      "discount_percent": 86,
+      "genres": "Role-playing, Action, Fantasy",
+      "price": "Rp\u00a08.000",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/divine_divinity",
+      "thumbnail": "https://images.gog-statics.com/e7bc1a2bb4b10449b2884f2da5f7f82c0c79a4396a7bf4c07276deb4be767164.jpg",
+      "title": "Divine Divinity"
+    },
+    {
+      "app_id": "1711230643",
+      "discount_percent": 75,
+      "genres": "Role-playing, Adventure, Fantasy",
+      "price": "Rp\u00a0178.000",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/the_elder_scrolls_v_skyrim_special_edition",
+      "thumbnail": "https://images.gog-statics.com/ddedeef7636157b558d2fac8fa8a6c0d28e6fab0668c6aab7fd28220f29ec734.jpg",
+      "title": "The Elder Scrolls V: Skyrim Special Edition"
+    },
+    {
+      "app_id": "1584823040",
+      "discount_percent": 75,
+      "genres": "Role-playing, Turn-based, Fantasy",
+      "price": "Rp\u00a084.000",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/divinity_original_sin_2",
+      "thumbnail": "https://images.gog-statics.com/67f47fd304abe5ad7bd7f4a4f624037d3b7d96c4da9006eaf767aeb01dd14a75.jpg",
+      "title": "Divinity: Original Sin 2 - Definitive Edition"
+    },
+    {
+      "app_id": "1390579243",
+      "discount_percent": 80,
+      "genres": "Shooter, FPP, Sci-fi",
+      "price": "Rp\u00a071.000",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/doom_2016",
+      "thumbnail": "https://images.gog-statics.com/d67872a35e7fa2ff66ae0b34f4637235b7e557403547a31582761a194bb536a7.jpg",
+      "title": "DOOM (2016)"
+    },
+    {
+      "app_id": "1949616134",
+      "discount_percent": 63,
+      "genres": "Role-playing, Adventure, Fantasy",
+      "price": "Rp\u00a0131.900",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/dragon_age_origins",
+      "thumbnail": "https://images.gog-statics.com/35ad8e825b7b346a317747b446ea41b6ae805c143f086ad0223b722f5953e613.jpg",
+      "title": "Dragon Age\u2122: Origins - Ultimate Edition"
+    },
+    {
+      "app_id": "1931614212",
+      "discount_percent": 85,
+      "genres": "Action, Adventure, Mystery",
+      "price": "Rp\u00a053.000",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/life_is_strange_complete_season",
+      "thumbnail": "https://images.gog-statics.com/1f9f0fc3d274715fd5767fdc69f3cf8e9cfc4b7e65be3f966aacbdb77fb90756.jpg",
+      "title": "Life is Strange: Complete Season"
+    },
+    {
+      "app_id": "1207666373",
+      "discount_percent": 70,
+      "genres": "Role-playing, Real-time, Fantasy",
+      "price": "Rp\u00a049.900",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/baldurs_gate_2_enhanced_edition",
+      "thumbnail": "https://images.gog-statics.com/179b0289f220b8d3fd4b338a235200252249746898400c35304889fddd0dfdd2.jpg",
+      "title": "Baldur's Gate II: Enhanced Edition"
+    },
+    {
+      "app_id": "1724969043",
+      "discount_percent": 90,
+      "genres": "Action, Adventure, Survival",
+      "price": "Rp\u00a021.900",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/tomb_raider_goty",
+      "thumbnail": "https://images.gog-statics.com/754dd55607aecdc8a2989a9e4a280d0caa3875fe88c1974ba6e10dd1b9a3b1d6.jpg",
+      "title": "Tomb Raider GOTY"
+    },
+    {
+      "app_id": "1998527297",
+      "discount_percent": 60,
+      "genres": "Role-playing, Action, Open World",
+      "price": "Rp\u00a0284.900",
+      "store": "GOG",
+      "store_link": "https://www.gog.com/en/game/fallout_4_game_of_the_year_edition",
+      "thumbnail": "https://images.gog-statics.com/634bb301339d0a687a034801434197f88ded87326fcbe66338e8a798ffc64ad4.jpg",
+      "title": "Fallout 4: Game of the Year Edition"
     }
   ],
   "gog_catalog_us": [
@@ -223,6 +449,855 @@
       "store_link": "https://www.gog.com/en/game/fallout_4_game_of_the_year_edition",
       "thumbnail": "https://images.gog-statics.com/634bb301339d0a687a034801434197f88ded87326fcbe66338e8a798ffc64ad4.jpg",
       "title": "Fallout 4: Game of the Year Edition"
+    }
+  ],
+  "pipeline_id": [
+    {
+      "discount_percent": 100,
+      "duration": "Gratis sampai 05 Nov 2026",
+      "free_until": "2026-11-05",
+      "genres": "Unknown",
+      "is_free": true,
+      "price": "Gratis!",
+      "store": "Epic Games",
+      "store_color": [
+        66,
+        70,
+        77
+      ],
+      "store_icon": "\ud83c\udf1f",
+      "thumbnail": "https://cdn1.epicgames.com/spt-assets/9ab7eaaeb2f041969b350955b789f0f7/sorry-were-closed-1orqh.png",
+      "title": "Sorry We're Closed"
+    },
+    {
+      "app_id": "1091409855",
+      "discount_percent": 95,
+      "duration": "Tidak ada info",
+      "genres": "Role-playing, Fantasy, Survival",
+      "price": "Rp\u00a021.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/outward_definitive_edition",
+      "thumbnail": "https://images.gog-statics.com/694f7a235b6e90cfc600cef9dd900945d1196938ccd63b251a7da20937070e2f.jpg",
+      "title": "Outward Definitive Edition"
+    },
+    {
+      "app_id": "1403000599",
+      "discount_percent": 90,
+      "duration": "Tidak ada info",
+      "genres": "Action, TPP, Stealth",
+      "price": "Rp\u00a035.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/saboteur",
+      "thumbnail": "https://images.gog-statics.com/73e1e18ff0507c16b512f226306c16b638551739caec59fb0ab66cfb10a07ab6.jpg",
+      "title": "The Saboteur\u2122"
+    },
+    {
+      "app_id": "1159880091",
+      "discount_percent": 90,
+      "duration": "Tidak ada info",
+      "genres": "Action, Adventure, Platformer",
+      "price": "Rp\u00a016.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/owlboy",
+      "thumbnail": "https://images.gog-statics.com/394d88be489b73934c27996712242a9c442bc8027d97648292cde775101310bb.jpg",
+      "title": "Owlboy"
+    },
+    {
+      "app_id": "1724969043",
+      "discount_percent": 90,
+      "duration": "Tidak ada info",
+      "genres": "Action, Adventure, Survival",
+      "price": "Rp\u00a021.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/tomb_raider_goty",
+      "thumbnail": "https://images.gog-statics.com/754dd55607aecdc8a2989a9e4a280d0caa3875fe88c1974ba6e10dd1b9a3b1d6.jpg",
+      "title": "Tomb Raider GOTY"
+    },
+    {
+      "app_id": "1207659037",
+      "discount_percent": 90,
+      "duration": "Tidak ada info",
+      "genres": "Action, Adventure, Horror",
+      "price": "Rp\u00a026.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/alan_wake",
+      "thumbnail": "https://images.gog-statics.com/ac5a7964bd2133afb634b98709557775c0745cf9489a292dac824cf830df94f8.jpg",
+      "title": "Alan Wake"
+    },
+    {
+      "app_id": "1207659105",
+      "discount_percent": 90,
+      "duration": "Tidak ada info",
+      "genres": "Role-playing, TPP, Fantasy",
+      "price": "Rp\u00a013.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/divinity_2_developers_cut",
+      "thumbnail": "https://images.gog-statics.com/a7cf422a8e21e5d962a0aa57e180bf18bf49c5e0485ada69c9b9cc8383d29b62.jpg",
+      "title": "Divinity 2: Developer's Cut"
+    },
+    {
+      "app_id": "1356518037",
+      "discount_percent": 90,
+      "duration": "Tidak ada info",
+      "genres": "Action, Adventure, Survival",
+      "price": "Rp\u00a043.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/shadow_of_the_tomb_raider_definitive_edition",
+      "thumbnail": "https://images.gog-statics.com/5209f36774f0455255b4da05c9899ec6eccd210541b99ffb47f97da8727550e2.jpg",
+      "title": "Shadow of the Tomb Raider: Definitive Edition"
+    },
+    {
+      "app_id": "1926077727",
+      "discount_percent": 90,
+      "duration": "Tidak ada info",
+      "genres": "Action, Adventure, Survival",
+      "price": "Rp\u00a032.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/rise_of_the_tomb_raider_20_year_celebration",
+      "thumbnail": "https://images.gog-statics.com/e235b165f03b8abd00d40e3d2f52b47f09febd82f18789efd8db2746442b1b11.jpg",
+      "title": "Rise of the Tomb Raider: 20 Year Celebration"
+    },
+    {
+      "app_id": "1833855510",
+      "discount_percent": 90,
+      "duration": "Tidak ada info",
+      "genres": "Action, TPP, Open World",
+      "price": "Rp\u00a035.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/just_cause_2_complete_edition",
+      "thumbnail": "https://images.gog-statics.com/c65d8585d82ce341e43d35e7c86d7c1733ab5ab0ec54eeee5e04dd8afb61c09d.jpg",
+      "title": "Just Cause 2 - Complete Edition"
+    },
+    {
+      "app_id": "1207658755",
+      "discount_percent": 90,
+      "duration": "Tidak ada info",
+      "genres": "Shooter, Action, Modern",
+      "price": "Rp\u00a09.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/postal_2",
+      "thumbnail": "https://images.gog-statics.com/feb9bc76d3698d5c01ec6a50c01326738faadb7d9ac00bc246919bebc214bd35.jpg",
+      "title": "POSTAL 2"
+    },
+    {
+      "app_id": "2055511884",
+      "discount_percent": 90,
+      "duration": "Tidak ada info",
+      "genres": "Action, Adventure, Narrative",
+      "price": "Rp\u00a019.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/heavy_rain",
+      "thumbnail": "https://images.gog-statics.com/3cd12713d1f544f8a30a1041b334dd8831d4066db14170eea0719909cdb02feb.jpg",
+      "title": "Heavy Rain"
+    },
+    {
+      "app_id": "1207658805",
+      "discount_percent": 86,
+      "duration": "Tidak ada info",
+      "genres": "Role-playing, Action, Fantasy",
+      "price": "Rp\u00a08.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/divine_divinity",
+      "thumbnail": "https://images.gog-statics.com/e7bc1a2bb4b10449b2884f2da5f7f82c0c79a4396a7bf4c07276deb4be767164.jpg",
+      "title": "Divine Divinity"
+    },
+    {
+      "app_id": "1207658930",
+      "discount_percent": 85,
+      "duration": "Tidak ada info",
+      "genres": "Role-playing, Action, Fantasy",
+      "price": "Rp\u00a034.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/the_witcher_2",
+      "thumbnail": "https://images.gog-statics.com/e19cac8a80476f260cc9477d54230e406107f2f61a983239af4a79f3aa84a5cc.jpg",
+      "title": "The Witcher 2: Assassins of Kings Enhanced Edition"
+    },
+    {
+      "app_id": "1207658924",
+      "discount_percent": 85,
+      "duration": "Tidak ada info",
+      "genres": "Role-playing, Action, Fantasy",
+      "price": "Rp\u00a013.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/the_witcher",
+      "thumbnail": "https://images.gog-statics.com/32385c2c39b8715a9ccfb159ed481b55503b96526b00866f75a4af48461615a5.jpg",
+      "title": "The Witcher: Enhanced Edition"
+    },
+    {
+      "app_id": "1296467424",
+      "discount_percent": 85,
+      "duration": "Tidak ada info",
+      "genres": "Action, Adventure, Survival",
+      "price": "Rp\u00a020.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/mad_max",
+      "thumbnail": "https://images.gog-statics.com/cfb7697b64727668af4dc87066973794cc92ee673046848d2c1304784500fab3.jpg",
+      "title": "Mad Max"
+    },
+    {
+      "app_id": "1931614212",
+      "discount_percent": 85,
+      "duration": "Tidak ada info",
+      "genres": "Action, Adventure, Mystery",
+      "price": "Rp\u00a053.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/life_is_strange_complete_season",
+      "thumbnail": "https://images.gog-statics.com/1f9f0fc3d274715fd5767fdc69f3cf8e9cfc4b7e65be3f966aacbdb77fb90756.jpg",
+      "title": "Life is Strange: Complete Season"
+    },
+    {
+      "app_id": "1741843789",
+      "discount_percent": 85,
+      "duration": "Tidak ada info",
+      "genres": "Action, Adventure, Open World",
+      "price": "Rp\u00a053.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/sleeping_dogs_definitive_edition",
+      "thumbnail": "https://images.gog-statics.com/404dc326aae3a041308dc305d1e7d2d857ba3ba1b79f67454fddc124c5e23cd0.jpg",
+      "title": "Sleeping Dogs: Definitive Edition"
+    },
+    {
+      "app_id": "2049187585",
+      "discount_percent": 85,
+      "duration": "Tidak ada info",
+      "genres": "Action, Adventure, Sci-fi",
+      "price": "Rp\u00a045.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/control_ultimate_edition",
+      "thumbnail": "https://images.gog-statics.com/ce53fbec200dade7b8472ed1955530df5d3d6240b8ae20aead4114a8f1bc6f0c.jpg",
+      "title": "Control Ultimate Edition"
+    },
+    {
+      "app_id": "1207659026",
+      "discount_percent": 83,
+      "duration": "Tidak ada info",
+      "genres": "Strategy, Building, Managerial",
+      "price": "Rp\u00a018.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/theme_hospital",
+      "thumbnail": "https://images.gog-statics.com/94faf5f81ac14ece133b4953a64ca80765e571b12d069d31f577b308d6bea1a4.jpg",
+      "title": "Theme Hospital\u2122"
+    },
+    {
+      "app_id": "1207659027",
+      "discount_percent": 83,
+      "duration": "Tidak ada info",
+      "genres": "Strategy, Fantasy, Role-playing",
+      "price": "Rp\u00a018.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/populous_the_beginning",
+      "thumbnail": "https://images.gog-statics.com/95562ed6642195c11fd84e4ba72f30b7db93d6eb6faed388820d9942d90f9729.jpg",
+      "title": "Populous\u2122: The Beginning"
+    },
+    {
+      "app_id": "1207658713",
+      "discount_percent": 80,
+      "duration": "Tidak ada info",
+      "genres": "Strategy, Historical, Building",
+      "price": "Rp\u00a035.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/stronghold_crusader",
+      "thumbnail": "https://images.gog-statics.com/f72fcb3b8be7e1c12e92ca10ecb139563d0b422a6c3d0734ddce531f9ba48cbd.jpg",
+      "title": "Stronghold Crusader HD"
+    },
+    {
+      "app_id": "1390579243",
+      "discount_percent": 80,
+      "duration": "Tidak ada info",
+      "genres": "Shooter, FPP, Sci-fi",
+      "price": "Rp\u00a071.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/doom_2016",
+      "thumbnail": "https://images.gog-statics.com/d67872a35e7fa2ff66ae0b34f4637235b7e557403547a31582761a194bb536a7.jpg",
+      "title": "DOOM (2016)"
+    },
+    {
+      "app_id": "1207658918",
+      "discount_percent": 80,
+      "duration": "Tidak ada info",
+      "genres": "Role-playing, FPP, Fantasy",
+      "price": "Rp\u00a021.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/might_and_magic_8_day_of_the_destroyer",
+      "thumbnail": "https://images.gog-statics.com/dd02359cb451cbc43ba131393975f7943009d223875e148fabce0f0ff53b3647.jpg",
+      "title": "Might and Magic\u00ae 8: Day of the Destroyer\u2122"
+    },
+    {
+      "app_id": "1721096025",
+      "discount_percent": 80,
+      "duration": "Tidak ada info",
+      "genres": "Action, TPP",
+      "price": "Rp\u00a024.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/kane_and_lynch_dead_men",
+      "thumbnail": "https://images.gog-statics.com/ca5f892704413ae0d2f58e038c176c8dba39f3ceb1a2430c837a691cfe33dc21.jpg",
+      "title": "Kane and Lynch: Dead Men\u2122"
+    },
+    {
+      "app_id": "1760534591",
+      "discount_percent": 80,
+      "duration": "Tidak ada info",
+      "genres": "Strategy, Turn-based, Modern",
+      "price": "Rp\u00a0106.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/sid_meiers_civilization_iv_the_complete_edition",
+      "thumbnail": "https://images.gog-statics.com/db093f6cd2c841b4d0365b8d3f3e7346cecdd8724d41d8759227fd4fc8b08bc1.jpg",
+      "title": "Sid Meier's Civilization IV\u00ae: The Complete Edition"
+    },
+    {
+      "app_id": "1207658964",
+      "discount_percent": 77,
+      "duration": "Tidak ada info",
+      "genres": "Role-playing, Action, Fantasy",
+      "price": "Rp\u00a024.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/nox",
+      "thumbnail": "https://images.gog-statics.com/09c9aa84f015d05f030cd730dc6f7d5e9107f985c5a49e3ea87b65dfd5dfc2fb.jpg",
+      "title": "Nox\u2122"
+    },
+    {
+      "app_id": "1207658947",
+      "discount_percent": 77,
+      "duration": "Tidak ada info",
+      "genres": "Action, Adventure, Platformer",
+      "price": "Rp\u00a024.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/rayman_3_hoodlum_havoc",
+      "thumbnail": "https://images.gog-statics.com/89e5f89e6fb23058f0b6eb0830748b7bd1ce351eba24f73f59489a377c226334.jpg",
+      "title": "Rayman 3: Hoodlum Havoc"
+    },
+    {
+      "app_id": "1214553287",
+      "discount_percent": 75,
+      "duration": "Tidak ada info",
+      "genres": "Action, Adventure, Fantasy",
+      "price": "Rp\u00a061.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/legacy_of_kain_soul_reaver_12_remastered",
+      "thumbnail": "https://images.gog-statics.com/c30849500f365add6f20c7bc8601b46e15b4469e42368490c7dfe43d735973ae.jpg",
+      "title": "Legacy of Kain\u2122 Soul Reaver 1&2 Remastered"
+    },
+    {
+      "app_id": "1711230643",
+      "discount_percent": 75,
+      "duration": "Tidak ada info",
+      "genres": "Role-playing, Adventure, Fantasy",
+      "price": "Rp\u00a0178.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/the_elder_scrolls_v_skyrim_special_edition",
+      "thumbnail": "https://images.gog-statics.com/ddedeef7636157b558d2fac8fa8a6c0d28e6fab0668c6aab7fd28220f29ec734.jpg",
+      "title": "The Elder Scrolls V: Skyrim Special Edition"
+    },
+    {
+      "app_id": "1584823040",
+      "discount_percent": 75,
+      "duration": "Tidak ada info",
+      "genres": "Role-playing, Turn-based, Fantasy",
+      "price": "Rp\u00a084.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/divinity_original_sin_2",
+      "thumbnail": "https://images.gog-statics.com/67f47fd304abe5ad7bd7f4a4f624037d3b7d96c4da9006eaf767aeb01dd14a75.jpg",
+      "title": "Divinity: Original Sin 2 - Definitive Edition"
+    },
+    {
+      "app_id": "1752794474",
+      "discount_percent": 75,
+      "duration": "Tidak ada info",
+      "genres": "Action, Combat, Fighting",
+      "price": "Rp\u00a026.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/mortal_kombat_4",
+      "thumbnail": "https://images.gog-statics.com/1697f571cf54643e4150a444bb902663743034cb94fac4046cb5476a97e40c91.jpg",
+      "title": "Mortal Kombat 4"
+    },
+    {
+      "app_id": "1207658786",
+      "discount_percent": 75,
+      "duration": "Tidak ada info",
+      "genres": "Strategy, Real-time, Fantasy",
+      "price": "Rp\u00a044.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/the_settlers_2_gold_edition",
+      "thumbnail": "https://images.gog-statics.com/a3017348f79579152739887a002a04326b88cd89f3c9f91555e01921879b36a9.jpg",
+      "title": "The Settlers\u00ae 2: Gold Edition"
+    },
+    {
+      "app_id": "1207659185",
+      "discount_percent": 75,
+      "duration": "Tidak ada info",
+      "genres": "Strategy, Real-time, Fantasy",
+      "price": "Rp\u00a044.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/the_settlers_3_ultimate_collection",
+      "thumbnail": "https://images.gog-statics.com/a4dbdd15175e633b58583c979db001dc6adebfa6519abbd6021bcb7dea19650f.jpg",
+      "title": "Settlers\u00ae 3: Ultimate Collection"
+    },
+    {
+      "app_id": "1809223221",
+      "discount_percent": 75,
+      "duration": "Tidak ada info",
+      "genres": "Shooter, Action, Sci-fi",
+      "price": "Rp\u00a089.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/crysis",
+      "thumbnail": "https://images.gog-statics.com/5b931e134ceb1dcb7d7461331e7342c9b1d342240fbf5dc4f55262b4ba9bd667.jpg",
+      "title": "Crysis\u00ae"
+    },
+    {
+      "app_id": "1207658919",
+      "discount_percent": 75,
+      "duration": "Tidak ada info",
+      "genres": "Action, Adventure, Platformer",
+      "price": "Rp\u00a026.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/rayman_forever",
+      "thumbnail": "https://images.gog-statics.com/f6a9c3d08b97436402cd249a7946649a75b02ec33ee8b1728b10941728b29aab.jpg",
+      "title": "Rayman\u00ae Forever"
+    },
+    {
+      "app_id": "1438332414",
+      "discount_percent": 75,
+      "duration": "Tidak ada info",
+      "genres": "Strategy, Real-time, Modern",
+      "price": "Rp\u00a044.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/world_in_conflict_complete_edition",
+      "thumbnail": "https://images.gog-statics.com/a9c7e51a4724debfcfbb8a3d196418ade8ba21f03d3f2561513023cadcd3a99a.jpg",
+      "title": "World in Conflict: Complete Edition"
+    },
+    {
+      "app_id": "1207664593",
+      "discount_percent": 75,
+      "duration": "Tidak ada info",
+      "genres": "Simulation, Building, Managerial",
+      "price": "Rp\u00a089.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/simcity_4_deluxe_edition",
+      "thumbnail": "https://images.gog-statics.com/c4ca0323b8b7d79d93570488e5481ddd16e5666402f93d80ca2d72a57da359eb.jpg",
+      "title": "SimCity\u2122 4 Deluxe Edition"
+    },
+    {
+      "app_id": "1207666373",
+      "discount_percent": 70,
+      "duration": "Tidak ada info",
+      "genres": "Role-playing, Real-time, Fantasy",
+      "price": "Rp\u00a049.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/baldurs_gate_2_enhanced_edition",
+      "thumbnail": "https://images.gog-statics.com/179b0289f220b8d3fd4b338a235200252249746898400c35304889fddd0dfdd2.jpg",
+      "title": "Baldur's Gate II: Enhanced Edition"
+    },
+    {
+      "app_id": "1207666353",
+      "discount_percent": 70,
+      "duration": "Tidak ada info",
+      "genres": "Role-playing, Real-time, Fantasy",
+      "price": "Rp\u00a049.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/baldurs_gate_enhanced_edition",
+      "thumbnail": "https://images.gog-statics.com/855573122ad636464037105f92145e943e43704875076c7f3648116fda5f18f3.jpg",
+      "title": "Baldur's Gate: Enhanced Edition"
+    },
+    {
+      "app_id": "1207658959",
+      "discount_percent": 67,
+      "duration": "Tidak ada info",
+      "genres": "Strategy, Action, Fantasy",
+      "price": "Rp\u00a035.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/dungeon_keeper_2",
+      "thumbnail": "https://images.gog-statics.com/30b33b50ee729e6c2a5b12e56a8df5ab79b0188c359a44f6e563be219c264f60.jpg",
+      "title": "Dungeon Keeper\u2122 2"
+    },
+    {
+      "app_id": "1207658934",
+      "discount_percent": 67,
+      "duration": "Tidak ada info",
+      "genres": "Strategy, Action, Fantasy",
+      "price": "Rp\u00a035.000",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/dungeon_keeper",
+      "thumbnail": "https://images.gog-statics.com/6333a565d773c78a1f7a2620a37f9a30446818da643ff2c38e838f65015e2b45.jpg",
+      "title": "Dungeon Keeper Gold\u2122"
+    },
+    {
+      "app_id": "1949616134",
+      "discount_percent": 63,
+      "duration": "Tidak ada info",
+      "genres": "Role-playing, Adventure, Fantasy",
+      "price": "Rp\u00a0131.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/dragon_age_origins",
+      "thumbnail": "https://images.gog-statics.com/35ad8e825b7b346a317747b446ea41b6ae805c143f086ad0223b722f5953e613.jpg",
+      "title": "Dragon Age\u2122: Origins - Ultimate Edition"
+    },
+    {
+      "app_id": "1998527297",
+      "discount_percent": 60,
+      "duration": "Tidak ada info",
+      "genres": "Role-playing, Action, Open World",
+      "price": "Rp\u00a0284.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/fallout_4_game_of_the_year_edition",
+      "thumbnail": "https://images.gog-statics.com/634bb301339d0a687a034801434197f88ded87326fcbe66338e8a798ffc64ad4.jpg",
+      "title": "Fallout 4: Game of the Year Edition"
+    },
+    {
+      "app_id": 3240220,
+      "discount_percent": 50,
+      "duration": "Tidak ada info",
+      "genres": "Unknown",
+      "price": "Diskon 50% - Rp219.500",
+      "store": "Steam",
+      "store_color": [
+        0,
+        170,
+        255
+      ],
+      "store_icon": "\ud83c\udfae",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3240220/4c8d7ce5142a528bdac68c093bd1bcc720e2baee/capsule_616x353.jpg?t=1781187782",
+      "title": "Grand Theft Auto V Enhanced"
+    },
+    {
+      "app_id": "1207658787",
+      "discount_percent": 50,
+      "duration": "Tidak ada info",
+      "genres": "Strategy, Turn-based, Fantasy",
+      "price": "Rp\u00a088.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/heroes_of_might_and_magic_3_complete_edition",
+      "thumbnail": "https://images.gog-statics.com/869b56a1048405d97f48358ea537af2c08c9d8cd508f8e4a82883bf8eafad361.jpg",
+      "title": "Heroes of Might and Magic\u00ae 3: Complete"
+    },
+    {
+      "app_id": "1207659126",
+      "discount_percent": 50,
+      "duration": "Tidak ada info",
+      "genres": "Shooter, FPP, Historical",
+      "price": "Rp\u00a088.900",
+      "store": "GOG",
+      "store_color": [
+        133,
+        20,
+        143
+      ],
+      "store_icon": "\ud83c\udfb2",
+      "store_link": "https://www.gog.com/en/game/medal_of_honor_allied_assault_war_chest",
+      "thumbnail": "https://images.gog-statics.com/d352847c72068283f8937daf4230a9862bdd5d9696441e58dd9e55831233228c.jpg",
+      "title": "Medal of Honor: Allied Assault War Chest"
+    },
+    {
+      "app_id": 3768760,
+      "discount_percent": 40,
+      "duration": "Tidak ada info",
+      "genres": "Unknown",
+      "price": "Diskon 40% - Rp504.000",
+      "store": "Steam",
+      "store_color": [
+        0,
+        170,
+        255
+      ],
+      "store_icon": "\ud83c\udfae",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3768760/c8fd64a71c14b826d9b47073c1f89b7497b09ef5/capsule_616x353_alt_assets_4.jpg?t=1791886607",
+      "title": "007 First Light"
+    },
+    {
+      "app_id": 5106900,
+      "discount_percent": 40,
+      "duration": "Tidak ada info",
+      "genres": "Unknown",
+      "price": "Diskon 40% - Rp12.299",
+      "store": "Steam",
+      "store_color": [
+        0,
+        170,
+        255
+      ],
+      "store_icon": "\ud83c\udfae",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5106900/433afb551bb487f258ddb3dcdd855c44de1317ac/capsule_616x353.jpg?t=1793801913",
+      "title": "Backmarkers: A Racing Management Sim"
+    },
+    {
+      "discount_percent": 40,
+      "duration": "Promo sampai 10 Nov 2026",
+      "free_until": null,
+      "genres": "Unknown",
+      "is_free": false,
+      "price": "Diskon 40% - Rp224.850",
+      "store": "Epic Games",
+      "store_color": [
+        66,
+        70,
+        77
+      ],
+      "store_icon": "\ud83c\udf1f",
+      "thumbnail": "https://cdn1.epicgames.com/offer/ca3a9d16d131478c97fd56c138a6511a/EGS_LISATheDefinitiveEdition_DingalingProductions_Bundles_S2_1200x1600-4a9b4fc6e06e8aff136c1a3cf18292ae",
+      "title": "LISA: The Definitive Edition"
     }
   ],
   "pipeline_us": [
@@ -1072,6 +2147,188 @@
       "store_icon": "\ud83c\udf1f",
       "thumbnail": "https://cdn1.epicgames.com/offer/ca3a9d16d131478c97fd56c138a6511a/EGS_LISATheDefinitiveEdition_DingalingProductions_Bundles_S2_1200x1600-4a9b4fc6e06e8aff136c1a3cf18292ae",
       "title": "LISA: The Definitive Edition"
+    }
+  ],
+  "steam_featured_id": [
+    {
+      "app_id": 4348910,
+      "discount_percent": 10,
+      "genres": "Unknown",
+      "price": "Diskon 10% - Rp134.910",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4348910/dc11c819aee22e98fe66d0a1172be4c1ebd40f45/capsule_616x353_alt_assets_3.jpg?t=1793801444",
+      "title": "Probably Stolen - Cyberpunk Shopkeeper Sim"
+    },
+    {
+      "app_id": 2320980,
+      "discount_percent": 17,
+      "genres": "Unknown",
+      "price": "Diskon 17% - Rp211.649",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2320980/9461189df97bd8eda3ca5fc80f1c59d767e6cd5b/capsule_616x353.jpg?t=1793732506",
+      "title": "Loftia"
+    },
+    {
+      "app_id": 3240220,
+      "discount_percent": 50,
+      "genres": "Unknown",
+      "price": "Diskon 50% - Rp219.500",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3240220/4c8d7ce5142a528bdac68c093bd1bcc720e2baee/capsule_616x353.jpg?t=1781187782",
+      "title": "Grand Theft Auto V Enhanced"
+    },
+    {
+      "app_id": 5266240,
+      "discount_percent": 10,
+      "genres": "Unknown",
+      "price": "Diskon 10% - Rp83.699",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5266240/f87e258178a9076a0ec1e4917cff038d64fb56b8/capsule_616x353.jpg?t=1793717995",
+      "title": "Potato Please"
+    },
+    {
+      "app_id": 3669870,
+      "discount_percent": 20,
+      "genres": "Unknown",
+      "price": "Diskon 20% - Rp559.999",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3669870/d2c7e4d021ce81d9712ce7983efa9327fe29fece/capsule_616x353.jpg?t=1793357289",
+      "title": "CONTROL Resonant"
+    },
+    {
+      "app_id": 3768760,
+      "discount_percent": 40,
+      "genres": "Unknown",
+      "price": "Diskon 40% - Rp504.000",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3768760/c8fd64a71c14b826d9b47073c1f89b7497b09ef5/capsule_616x353_alt_assets_4.jpg?t=1791886607",
+      "title": "007 First Light"
+    },
+    {
+      "app_id": 3241660,
+      "discount_percent": 35,
+      "genres": "Unknown",
+      "price": "Diskon 35% - Rp54.925",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3241660/cfdf923008ab562b6cef6cec0e008e6965a98565/capsule_616x353_alt_assets_3.jpg?t=1793278962",
+      "title": "R.E.P.O."
+    },
+    {
+      "app_id": 648800,
+      "discount_percent": 33,
+      "genres": "Unknown",
+      "price": "Diskon 33% - Rp117.249",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/648800/capsule_616x353.jpg?t=1727184011",
+      "title": "Raft"
+    },
+    {
+      "app_id": 2223980,
+      "discount_percent": 10,
+      "genres": "Unknown",
+      "price": "Diskon 10% - Rp129.599",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2223980/e95ec7f6267c27c26997205fcc7628b946de2ae0/capsule_616x353.jpg?t=1793667805",
+      "title": "Nomad Drive"
+    },
+    {
+      "app_id": 1799840,
+      "discount_percent": 15,
+      "genres": "Unknown",
+      "price": "Diskon 15% - Rp158.099",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1799840/d4f61bb616a1049f30dbbce65a8ec1f65934dbbd/capsule_616x353.jpg?t=1793628353",
+      "title": "Queen's Domain"
+    },
+    {
+      "app_id": 4530370,
+      "discount_percent": 10,
+      "genres": "Unknown",
+      "price": "Diskon 10% - Rp585.000",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4530370/d4f7eff50df972fcf8e3a5e366377af405cb1853/capsule_616x353.jpg?t=1793774487",
+      "title": "Football Manager 27"
+    },
+    {
+      "app_id": 3727090,
+      "discount_percent": 15,
+      "genres": "Unknown",
+      "price": "Diskon 15% - Rp219.546",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3727090/3181fc9fad8df2eca154f6c4f33903c58f868471/capsule_616x353.jpg?t=1793803005",
+      "title": "Horses of Hoofprint Bay"
+    },
+    {
+      "app_id": 4348910,
+      "discount_percent": 10,
+      "genres": "Unknown",
+      "price": "Diskon 10% - Rp134.910",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4348910/dc11c819aee22e98fe66d0a1172be4c1ebd40f45/capsule_616x353_alt_assets_3.jpg?t=1793801444",
+      "title": "Probably Stolen - Cyberpunk Shopkeeper Sim"
+    },
+    {
+      "app_id": 2320980,
+      "discount_percent": 17,
+      "genres": "Unknown",
+      "price": "Diskon 17% - Rp211.649",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2320980/9461189df97bd8eda3ca5fc80f1c59d767e6cd5b/capsule_616x353.jpg?t=1793732506",
+      "title": "Loftia"
+    },
+    {
+      "app_id": 4931970,
+      "discount_percent": 15,
+      "genres": "Unknown",
+      "price": "Diskon 15% - Rp65.449",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4931970/0dcd2b4089c07fbe281dc19341fef9599bb9dbab/capsule_616x353.jpg?t=1793802031",
+      "title": "MoonDoku: Sudoku Nights"
+    },
+    {
+      "app_id": 2885890,
+      "discount_percent": 20,
+      "genres": "Unknown",
+      "price": "Diskon 20% - Rp53.599",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2885890/6fd1096b71ff7a5d4582ffcddcef7279063f2bf2/capsule_616x353.jpg?t=1793803229",
+      "title": "Gloom Break"
+    },
+    {
+      "app_id": 3727090,
+      "discount_percent": 15,
+      "genres": "Unknown",
+      "price": "Diskon 15% - Rp219.546",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3727090/3181fc9fad8df2eca154f6c4f33903c58f868471/capsule_616x353.jpg?t=1793803005",
+      "title": "Horses of Hoofprint Bay"
+    },
+    {
+      "app_id": 4358660,
+      "discount_percent": 10,
+      "genres": "Unknown",
+      "price": "Diskon 10% - Rp129.599",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4358660/737da8dddd136667d320ea565a3fc5cc4b8c2bb2/capsule_616x353_alt_assets_4.jpg?t=1793801584",
+      "title": "Hull Rupture"
+    },
+    {
+      "app_id": 5106900,
+      "discount_percent": 40,
+      "genres": "Unknown",
+      "price": "Diskon 40% - Rp12.299",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5106900/433afb551bb487f258ddb3dcdd855c44de1317ac/capsule_616x353.jpg?t=1793801913",
+      "title": "Backmarkers: A Racing Management Sim"
+    },
+    {
+      "app_id": 4658920,
+      "discount_percent": 10,
+      "genres": "Unknown",
+      "price": "Diskon 10% - Rp107.999",
+      "store": "Steam",
+      "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4658920/f85b8426e55ae259e9743eb4d177b532357b56a0/capsule_616x353.jpg?t=1793800602",
+      "title": "Fate & Felt"
     }
   ],
   "steam_featured_us": [

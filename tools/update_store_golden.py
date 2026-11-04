@@ -39,10 +39,14 @@ async def collect() -> dict:
     try:
         return {
             "steam_featured_us": await module.fetch_steam_deals("us"),
+            "steam_featured_id": await module.fetch_steam_deals("id"),
             "steam_steamspy_top100_us": await module.fetch_steam_deals("us", endpoint="top100in2weeks"),
             "epic_free_us": await module.fetch_epic_deals("us"),
+            "epic_free_id": await module.fetch_epic_deals("id"),
             "gog_catalog_us": await module.fetch_gog_deals("us"),
+            "gog_catalog_id": await module.fetch_gog_deals("id"),
             "pipeline_us": await module.fetch_deals(region="us", limit=50),
+            "pipeline_id": await module.fetch_deals(region="id", limit=50),
         }
     finally:
         aiohttp.ClientSession = original

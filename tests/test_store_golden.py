@@ -30,16 +30,36 @@ async def gog_catalog():
     return await fetch_deals_module.fetch_gog_deals("us")
 
 
+async def steam_featured_id():
+    return await fetch_deals_module.fetch_steam_deals("id")
+
+
+async def epic_free_id():
+    return await fetch_deals_module.fetch_epic_deals("id")
+
+
+async def gog_catalog_id():
+    return await fetch_deals_module.fetch_gog_deals("id")
+
+
 async def pipeline():
     return await fetch_deals_module.fetch_deals(region="us", limit=50)
 
 
+async def pipeline_id():
+    return await fetch_deals_module.fetch_deals(region="id", limit=50)
+
+
 SCENARIOS = {
     "steam_featured_us": steam_featured,
+    "steam_featured_id": steam_featured_id,
     "steam_steamspy_top100_us": steam_steamspy,
     "epic_free_us": epic_free,
+    "epic_free_id": epic_free_id,
     "gog_catalog_us": gog_catalog,
+    "gog_catalog_id": gog_catalog_id,
     "pipeline_us": pipeline,
+    "pipeline_id": pipeline_id,
 }
 
 

@@ -13,7 +13,10 @@ import aiohttp
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 # Marker that identifies which fixture serves a URL.
+# Ordered: region-specific markers must win over the generic ones.
 ROUTE_MARKERS = {
+    "cc=id": "steam_featured_id.json",
+    "countryCode=ID": "gog_catalog_id.json",
     "featuredcategories": "steam_featured_us.json",
     "steamspy": "steam_top100_us.json",
     "freeGamesPromotions": "epic_free_us.json",
