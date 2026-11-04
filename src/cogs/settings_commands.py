@@ -8,7 +8,7 @@ from discord.ext import commands
 
 from src.locales import get_message
 from src.utils.config_manager import config_manager
-from src.utils.excel_cache import ExcelCache
+from src.utils.excel_cache import excel_cache
 from src.utils.language_manager import language_manager
 from src.utils.logger import logger
 from src.utils.security import (
@@ -145,7 +145,6 @@ class SettingsCog(commands.Cog):
             config_manager.set_user_preference(user_id, "region", kode_region.lower())
 
             # Clear all cache to ensure fresh data with new region
-            excel_cache = ExcelCache()
             excel_cache.clear_all()
             logger.info(f"🔄 Cleared all cache after region change for user {user_id}")
 

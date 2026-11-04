@@ -1,3 +1,4 @@
+import asyncio
 import datetime
 
 import discord
@@ -6,13 +7,10 @@ from discord.ext import commands
 
 from src.ui.pagination import PaginationView
 from src.utils.config_manager import config_manager
-from src.utils.excel_cache import ExcelCache
+from src.utils.excel_cache import excel_cache
 from src.utils.logger import logger
 from src.utils.security import send_permission_error
 from src.utils.theme_manager import get_theme
-
-# Initialize ExcelCache for feedback data
-excel_cache = ExcelCache()
 
 # Define the admin user ID
 ADMIN_USER_ID = "619038954154360853"
@@ -45,7 +43,7 @@ class FeedbackCommandsCog(commands.Cog):
                 return
 
             # Get feedback data from cache
-            feedback_list = excel_cache.get_data("feedback")
+            feedback_list = await asyncio.to_thread(excel_cache.get_data, "feedback")
 
             # Get UI theme
             current_theme = config_manager.config.get("UI_THEME", "colorful")
@@ -129,7 +127,7 @@ class FeedbackCommandsCog(commands.Cog):
                 return
 
             # Get feedback data from cache
-            feedback_list = excel_cache.get_data("feedback")
+            feedback_list = await asyncio.to_thread(excel_cache.get_data, "feedback")
 
             if not feedback_list:
                 embed = discord.Embed(

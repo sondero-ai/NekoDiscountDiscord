@@ -5,7 +5,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from src.services.fetch_deals import fetch_deals
+from src.services.fetch_deals import fetch_deals, is_free_deal
 from src.ui.pagination import PaginationView
 from src.utils.config_manager import config_manager
 from src.utils.embed_styles import (
@@ -97,21 +97,14 @@ class FreeGamesCog(commands.Cog):
                     await interaction.edit_original_response(embed=no_games_embed)
                     return
 
-                # Filter untuk game gratis (termasuk diskon 100%) dan BUKAN demo
+                # Filter untuk game gratis yang benar-benar aktif sekarang (bukan demo
+                # dan bukan promo "segera gratis" yang belum berjalan)
                 freebies = [
                     d
                     for d in deals
-                    if (
-                        (
-                            ("free" in str(d.get("price", "")).lower())
-                            or ("gratis" in str(d.get("price", "")).lower())
-                            or ("100% off" in str(d.get("price", "")).lower())
-                            or ("diskon 100%" in str(d.get("price", "")).lower())
-                            or (d.get("price", "") == "0")
-                        )
-                        and ("demo" not in str(d.get("title", "")).lower())
-                        and ("demo" not in str(d.get("genres", "")).lower())
-                    )
+                    if is_free_deal(d)
+                    and ("demo" not in str(d.get("title", "")).lower())
+                    and ("demo" not in str(d.get("genres", "")).lower())
                 ]
 
                 # Batasi hasil akhir ke user_limit (max 50)

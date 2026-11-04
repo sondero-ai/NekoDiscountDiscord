@@ -1,6 +1,6 @@
 from typing import Any
 
-from src.services.fetch_deals import fetch_deals
+from src.services.fetch_deals import fetch_deals, is_free_deal
 from src.utils.logger import logger
 
 
@@ -21,14 +21,8 @@ async def fetch_free_games(region: str = "us", limit: int = 20) -> list[dict[str
         # Fetch deals with higher limit since we'll filter for free games
         deals = await fetch_deals(region=region, limit=50)
 
-        # Filter for free games only
-        free_games = []
-        for deal in deals:
-            price = str(deal.get("price", "")).lower()
-
-            # Check if the game is free
-            if any(["free" in price, "gratis" in price, "100% off" in price, price == "0"]):
-                free_games.append(deal)
+        # Keep only deals that are free right now ("Segera Gratis" is not free yet)
+        free_games = [deal for deal in deals if is_free_deal(deal)]
 
         # Sort by store name and limit results
         free_games.sort(key=lambda x: x.get("store", ""))
@@ -60,14 +54,8 @@ async def fetch_store_free_games(store: str, region: str = "us", limit: int = 10
         # Fetch deals with higher limit since we'll filter for free games
         deals = await fetch_deals(region=region, store_filter=store, limit=30)
 
-        # Filter for free games only
-        free_games = []
-        for deal in deals:
-            price = str(deal.get("price", "")).lower()
-
-            # Check if the game is free
-            if any(["free" in price, "gratis" in price, "100% off" in price, price == "0"]):
-                free_games.append(deal)
+        # Keep only deals that are free right now ("Segera Gratis" is not free yet)
+        free_games = [deal for deal in deals if is_free_deal(deal)]
 
         logger.info(f"✅ Found {len(free_games)} free games from {store} for region {region}")
 

@@ -12,7 +12,7 @@ class ExcelCache:
 
     def __init__(self, cache_file="cache_data.xlsx"):
         self.cache_file = cache_file
-        self.cache_duration = timedelta(minutes=15)  # Cache expires after 15 minutes instead of 1 hour
+        self.cache_duration = timedelta(minutes=15)  # Cache expires after 15 minutes
 
     def _sanitize_key(self, key):
         """Sanitize key to be Excel sheet name compatible"""
@@ -104,29 +104,57 @@ class ExcelCache:
         except Exception as e:
             logger.error(f"Error saving to cache: {e}")
 
-    def clear_expired(self):
-        """Clear expired cache entries"""
+    def clear_expired(self) -> int:
+        """Delete expired sheets from the cache file and return how many were removed.
+
+        The workbook is edited with openpyxl in a single pass and saved once; the
+        previous implementation opened a writer per sheet and never persisted the
+        deletion, so nothing was ever cleared.
+        """
+        if not os.path.exists(self.cache_file):
+            return 0
+
         try:
-            if not os.path.exists(self.cache_file):
-                return
-
-            # Read all sheets
-            excel_file = pd.ExcelFile(self.cache_file)
-            sheets = excel_file.sheet_names
-
-            # Check each sheet
-            for sheet in sheets:
-                df = pd.read_excel(self.cache_file, sheet_name=sheet)
-                if "timestamp" in df.columns:
-                    last_update = pd.to_datetime(df["timestamp"].iloc[0])
-                    if datetime.now() - last_update > self.cache_duration:
-                        # Remove expired sheet
-                        with pd.ExcelWriter(self.cache_file, mode="a", engine="openpyxl") as writer:
-                            writer.book.remove(writer.book[sheet])
-                        logger.info(f"Cleared expired cache for key: {sheet}")
-
+            book = openpyxl.load_workbook(self.cache_file)
         except Exception as e:
             logger.error(f"Error clearing expired cache: {e}")
+            return 0
+
+        removed = 0
+        now = datetime.now()
+        try:
+            for sheet_name in list(book.sheetnames):
+                sheet = book[sheet_name]
+                header = [cell.value for cell in next(sheet.iter_rows(min_row=1, max_row=1), [])]
+                if "timestamp" not in header:
+                    continue
+
+                value = sheet.cell(row=2, column=header.index("timestamp") + 1).value
+                if value is None:
+                    continue
+                try:
+                    last_update = pd.to_datetime(value)
+                except (TypeError, ValueError):
+                    continue
+
+                if now - last_update > self.cache_duration:
+                    book.remove(sheet)
+                    removed += 1
+                    logger.info(f"Cleared expired cache for key: {sheet_name}")
+
+            if not removed:
+                return 0
+            if book.sheetnames:
+                book.save(self.cache_file)
+            else:
+                # openpyxl cannot save a workbook without sheets
+                os.remove(self.cache_file)
+            return removed
+        except Exception as e:
+            logger.error(f"Error clearing expired cache: {e}")
+            return removed
+        finally:
+            book.close()
 
     def clear_all(self):
         """Clear all cache entries"""
@@ -136,3 +164,8 @@ class ExcelCache:
                 logger.info("All cache cleared")
         except Exception as e:
             logger.error(f"Error clearing all cache: {e}")
+
+
+# Single shared instance: the bot used to build one per module, so several
+# synchronous pandas readers held the same file open on the event loop.
+excel_cache = ExcelCache()

@@ -66,17 +66,14 @@ def isolated_runtime_state(tmp_path, monkeypatch):
     monkeypatch.setattr(webhook_manager, "webhooks", {})
     monkeypatch.setattr(webhook_manager, "save_webhooks", lambda: None)
 
+    # There is a single shared ExcelCache instance for the whole app.
     monkeypatch.setattr(fetch_deals_module.excel_cache, "cache_file", str(tmp_path / "deals_cache.xlsx"))
 
-    # ``src.cogs.wishlist_commands`` and the feedback cog build their own
-    # managers; redirect those too so no test writes into the working tree.
+    # ``src.cogs.wishlist_commands`` used to build its own manager; redirect it too
+    # so no test writes into the working tree.
     wishlist_cog_manager = _module("src.cogs.wishlist_commands").wishlist_manager
-    monkeypatch.setattr(wishlist_cog_manager, "wishlist_file", str(tmp_path / "cog_wishlists.json"))
+    monkeypatch.setattr(wishlist_cog_manager, "wishlist_file", str(tmp_path / "wishlists.json"))
     monkeypatch.setattr(wishlist_cog_manager, "wishlists", {})
-    monkeypatch.setattr(
-        _module("src.cogs.feedback_commands").excel_cache, "cache_file", str(tmp_path / "feedback_cache.xlsx")
-    )
-    monkeypatch.setattr(_module("src.cogs.info_commands").excel_cache, "cache_file", str(tmp_path / "info_cache.xlsx"))
 
     # Language and theme selections are process-global singletons.
     monkeypatch.setattr(_module("src.utils.language_manager").language_manager, "user_languages", {})

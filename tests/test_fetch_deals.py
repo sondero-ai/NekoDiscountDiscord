@@ -314,9 +314,15 @@ EPIC_PAYLOAD = {
                 "elements": [
                     {
                         "title": "Epic Free",
-                        "promotions": {"promotionalOffers": [{}]},
+                        "promotions": {
+                            "promotionalOffers": [{"promotionalOffers": [{"endDate": "2026-11-10T15:00:00.000Z"}]}]
+                        },
                         "keyImages": [{"url": "https://cdn.example.com/e.jpg"}],
                         "tags": [{"name": "Action"}],
+                    },
+                    {
+                        "title": "Epic Soon",
+                        "promotions": {"upcomingPromotionalOffers": [{"promotionalOffers": [{"startDate": "x"}]}]},
                     },
                     {
                         "title": "Epic Deal",
@@ -368,7 +374,18 @@ class TestFetchEpicDeals:
         assert [deal["title"] for deal in deals] == ["Epic Free", "Epic Deal"]
         assert deals[0]["discount_percent"] == 100
         assert deals[0]["genres"] == "Action"
+        assert deals[0]["is_free"] is True
+        assert deals[0]["duration"] == "Gratis sampai 10 Nov 2026"
         assert deals[1]["discount_percent"] == 50
+
+    async def test_upcoming_giveaways_are_not_listed(self, monkeypatch):
+        patch_session(monkeypatch, [FakeHTTPResponse(200, EPIC_PAYLOAD)])
+
+        deals = await fetch_deals_module.fetch_epic_deals("us")
+
+        # "Epic Soon" is not free yet, so it must not show up as a free game
+        assert "Epic Soon" not in {deal["title"] for deal in deals}
+        assert all(deal.get("price") != "Segera Gratis!" for deal in deals)
 
     async def test_region_id_prices(self, monkeypatch):
         patch_session(monkeypatch, [FakeHTTPResponse(200, EPIC_PAYLOAD)])

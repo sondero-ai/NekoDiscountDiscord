@@ -91,6 +91,20 @@ class RateLimiter:
         """
         return self.global_rate_limits.get(command_name, self.global_rate_limits["default"])
 
+    def _prune_user_buckets(self, command_name: str, idle_seconds: int = 300) -> None:
+        """Drop per-user buckets with no recent request.
+
+        ``user_limits`` is a nested defaultdict keyed by (command, user); without
+        pruning it keeps an entry for every user that ever ran the command, which
+        is an unbounded slow leak in a long-running bot.
+        """
+        buckets = self.user_limits.get(command_name)
+        if not buckets:
+            return
+        now = time.time()
+        for user_id in [uid for uid, times in buckets.items() if not times or now - times[-1] > idle_seconds]:
+            buckets.pop(user_id, None)
+
     async def check_rate_limit(self, command_name: str, user_id: str) -> tuple[bool, float, int]:
         """
         Check if a command is rate limited for a specific user.
@@ -111,6 +125,7 @@ class RateLimiter:
         global_limit = self.get_global_limit(command_name)
 
         # Clean up old requests
+        self._prune_user_buckets(command_name)
         self.user_limits[command_name][user_id] = self._clean_old_requests(self.user_limits[command_name][user_id])
         self.global_limits[command_name] = self._clean_old_requests(self.global_limits[command_name])
 

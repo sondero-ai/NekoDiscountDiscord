@@ -88,6 +88,12 @@ class EpicClient(BaseAPIClient):
         if not title:
             return None
 
+        # Upcoming giveaways are not deals yet; reporting them as "Segera Gratis!"
+        # with a 100% discount made the free-games listing show games that are not free.
+        promotions = game.get("promotions", {})
+        if promotions and not promotions.get("promotionalOffers") and promotions.get("upcomingPromotionalOffers"):
+            return None
+
         # Check promotions and pricing
         price_info, discount_percent, is_discounted = self._get_price_info(game, region)
 

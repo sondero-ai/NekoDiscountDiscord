@@ -336,7 +336,8 @@ class TestEpicClient:
         assert by_title["Freebie"]["discount_percent"] == 100
         assert by_title["Freebie"]["genres"] == "Action, Indie"
         assert by_title["Freebie"]["thumbnail"] == "https://cdn.example.com/free.jpg"
-        assert by_title["Upcoming Freebie"]["price"] == "Segera Gratis!"
+        # Upcoming giveaways are excluded: they are not free yet.
+        assert "Upcoming Freebie" not in by_title
         assert by_title["Discounted Game"]["discount_percent"] == 50
         assert by_title["Discounted Game"]["price"] == "Diskon 50% - $14.99"
         assert by_title["Discounted Game"]["genres"] == "RPG"

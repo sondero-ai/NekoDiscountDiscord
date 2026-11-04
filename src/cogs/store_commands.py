@@ -6,7 +6,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from src.constants.colors import EmbedColors
-from src.services.fetch_deals import fetch_deals
+from src.services.fetch_deals import fetch_deals, is_free_deal
 from src.ui.pagination import PaginationView
 from src.utils.config_manager import config_manager
 from src.utils.embed_styles import error_embed
@@ -156,18 +156,7 @@ class StoreCog(commands.Cog):
             )
 
             # Count by type (free vs discounted)
-            free_games = [
-                d
-                for d in deals
-                if any(
-                    [
-                        "free" in str(d.get("price", "")).lower(),
-                        "gratis" in str(d.get("price", "")).lower(),
-                        "100% off" in str(d.get("price", "")).lower(),
-                        d.get("price", "") == "0",
-                    ]
-                )
-            ]
+            free_games = [d for d in deals if is_free_deal(d)]
 
             discounted_games = [d for d in deals if d not in free_games]
 

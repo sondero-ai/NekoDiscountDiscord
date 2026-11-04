@@ -4,7 +4,9 @@ Fetch game deals from multiple stores.
 This module provides functions to fetch deals from Steam, Epic Games, and GOG stores.
 """
 
+import asyncio
 import re
+from datetime import datetime
 from typing import Any
 
 import aiohttp
@@ -22,13 +24,10 @@ from src.constants.api_endpoints import (
 from src.constants.colors import EmbedColors
 from src.constants.defaults import DEFAULTS
 from src.constants.emojis import Emojis
-from src.utils.excel_cache import ExcelCache
+from src.utils.excel_cache import excel_cache
 from src.utils.logger import logger
 
 # Import Deal model
-
-# Initialize Excel cache
-excel_cache = ExcelCache()
 
 
 def sanitize_cache_key(key):
@@ -39,6 +38,62 @@ def sanitize_cache_key(key):
     if len(key) > 30:
         key = key[:30]
     return key
+
+
+def _format_iso_date(iso_date: str | None) -> str:
+    """Render an ISO date (YYYY-MM-DD) as ``18 Nov 2026``; pass anything else through."""
+    if not iso_date:
+        return ""
+    try:
+        return datetime.strptime(iso_date, "%Y-%m-%d").strftime("%d %b %Y")
+    except (TypeError, ValueError):
+        return iso_date
+
+
+def _first_offer_end_date(offer_groups: list[dict[str, Any]]) -> str | None:
+    """Return the end date (YYYY-MM-DD) of the first offer in an Epic promo block."""
+    for group in offer_groups or []:
+        for offer in group.get("promotionalOffers") or []:
+            end_date = offer.get("endDate")
+            if end_date:
+                return str(end_date)[:10]
+    return None
+
+
+def parse_epic_promotion(promotions: dict[str, Any]) -> tuple[str | None, str | None]:
+    """Classify an Epic promotion block.
+
+    Returns:
+        ``("free", end_date)`` for an active giveaway, ``("soon", None)`` for a
+        promotion that has not started yet, ``(None, None)`` when there is no
+        promotion. Upcoming promotions used to be reported as "Segera Gratis!"
+        with a 100% discount, which made /gratis list games that are not free.
+    """
+    if not promotions:
+        return None, None
+    current = promotions.get("promotionalOffers") or []
+    if current:
+        return "free", _first_offer_end_date(current)
+    if promotions.get("upcomingPromotionalOffers"):
+        return "soon", None
+    return None, None
+
+
+def is_free_deal(deal: dict[str, Any]) -> bool:
+    """Return True for a deal that is free right now (100% off or zero price)."""
+    if deal.get("is_free"):
+        return True
+
+    price = str(deal.get("price", "")).strip().lower()
+    if not price or "segera" in price or "soon" in price:
+        return False
+    return (
+        price.startswith("free")
+        or price.startswith("gratis")
+        or price in {"0", "$0", "0.00"}
+        or "100% off" in price
+        or "diskon 100%" in price
+    )
 
 
 async def fetch_deals(
@@ -78,7 +133,8 @@ async def fetch_deals(
                 logger.info(f"Cache key sanitized from '{original_key}' to '{cache_key}'")
 
             # Check cache first
-            cached_data = excel_cache.get_data(cache_key)
+            # pandas IO is blocking: keep it off the event loop
+            cached_data = await asyncio.to_thread(excel_cache.get_data, cache_key)
             if cached_data:
                 logger.info(f"✅ Retrieved {len(cached_data)} deals from cache with key '{cache_key}'")
                 return cached_data
@@ -171,7 +227,7 @@ async def fetch_deals(
 
         # Cache the results
         if cache_key and all_deals:
-            excel_cache.save_data(cache_key, all_deals)
+            await asyncio.to_thread(excel_cache.save_data, cache_key, all_deals)
             logger.info(f"💾 Cached {len(all_deals)} deals with key '{cache_key}'")
 
         return all_deals
@@ -520,21 +576,21 @@ async def fetch_epic_deals(region, limit=20):
                         if not title:
                             continue
 
-                        # Check if game is free or has discount
+                        # Classify the promotion: active giveaways are deals,
+                        # upcoming ones are not (yet)
                         promotions = game.get("promotions", {})
+                        promo_status, free_until = parse_epic_promotion(promotions)
+                        if promo_status == "soon":
+                            continue
+
                         price_info = "Tidak ada info"
                         discount_percent = 0
                         is_discounted = False
 
-                        if promotions:
-                            # Check for free games
-                            if promotions.get("promotionalOffers"):
-                                price_info = "Gratis!"
-                                discount_percent = 100
-                                is_discounted = True
-                            elif promotions.get("upcomingPromotionalOffers"):
-                                price_info = "Segera Gratis!"
-                                is_discounted = True
+                        if promo_status == "free":
+                            price_info = "Gratis!"
+                            discount_percent = 100
+                            is_discounted = True
 
                         # Get regular price info if not free
                         if price_info == "Tidak ada info":
@@ -598,6 +654,13 @@ async def fetch_epic_deals(region, limit=20):
                                 "thumbnail": thumbnail,
                                 "genres": genres,
                                 "discount_percent": discount_percent,
+                                "is_free": promo_status == "free",
+                                "free_until": free_until,
+                                "duration": (
+                                    f"Gratis sampai {_format_iso_date(free_until)}"
+                                    if promo_status == "free" and free_until
+                                    else ""
+                                ),
                             }
                         )
 

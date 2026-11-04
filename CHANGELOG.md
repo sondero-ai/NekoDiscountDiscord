@@ -36,6 +36,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   subscribed channel is missing.
 - The wishlist cog shares the single `WishlistManager` singleton with the
   notification service, so both read and write the same data.
+- `/gratis` only lists giveaways that are live right now: Epic "Segera Gratis"
+  (not started yet) entries are dropped at the source, active ones carry an end
+  date (`Gratis sampai 10 Nov 2026`), and free detection is one shared helper
+  (`is_free_deal`) instead of four string checks.
+
+### Changed
+- One shared `ExcelCache` instance replaces the four per-module ones, every cache
+  read/write runs off the event loop via `asyncio.to_thread`, and expired sheets
+  are pruned once per scheduler cycle (`clear_expired` was never called and its
+  implementation never persisted the deletions).
+- The rate limiter prunes idle per-user buckets, so `user_limits` no longer grows
+  with every user that ever ran a command.
 
 ---
 
