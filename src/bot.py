@@ -20,6 +20,7 @@ from src.constants.colors import EmbedColors
 from src.constants.emojis import Emojis
 from src.utils.config_manager import config_manager
 from src.utils.embed_styles import BOT_ICON_URL, DIVIDER
+from src.utils.heartbeat import start_heartbeat_loop, write_heartbeat
 from src.utils.language_manager import language_manager
 from src.utils.logger import log_event, logger, setup_discord_logging
 from src.utils.rate_limiter import rate_limiter
@@ -56,6 +57,8 @@ class NekoCommandTree(app_commands.CommandTree):
 
 class NekoBot(commands.Bot):
     """Main bot class for NekoDiscount Bot"""
+
+    _heartbeat_task: asyncio.Task | None = None
 
     async def setup_hook(self) -> None:
         """Initialize bot components, load every cog and sync the command tree."""
@@ -117,6 +120,11 @@ class NekoBot(commands.Bot):
         guild_count = len(self.guilds)
         user_count = sum(guild.member_count or 0 for guild in self.guilds)
         logger.info(f"📊 Bot is active in {guild_count} servers with {user_count} total users")
+
+        # Liveness marker for the healthcheck: process up != gateway session alive.
+        write_heartbeat(user=str(self.user), guilds=guild_count, users=user_count)
+        if self._heartbeat_task is None or self._heartbeat_task.done():
+            self._heartbeat_task = start_heartbeat_loop()
 
     async def on_guild_join(self, guild: discord.Guild) -> None:
         """Called when the bot joins a new server"""

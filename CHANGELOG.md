@@ -20,6 +20,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `python tools/update_store_golden.py`, verify with `--check`.
 
 ### Changed
+- **Failures are no longer silent**: store clients raise `StoreError` /
+  `StoreRateLimited` / `StoreSchemaChanged` instead of returning an empty list, the
+  pipeline logs `<store>_fetch_failed` with the error class and HTTP status and still
+  returns the deals from the stores that answered, and `fetch_deals(..., failures=[])`
+  reports which stores failed.
+- **Greppable log events**: `src/utils/logger.py` gained `log_event()` and emits
+  `event key=value` lines with no emoji for every store fetch, cache hit/miss, filter
+  and command failure; the log file now resolves under the project root.
+- **Readiness probe + watchdog**: `python -m src.healthcheck` checks token, data
+  directory, cache workbook, gateway heartbeat and one request per store (exit 0/1,
+  `--json` prints a single `HEALTHCHECK_JSON {...}` line, `--no-network` skips the
+  probes); `on_ready` writes `data/gateway_heartbeat.json` and refreshes it every five
+  minutes; `scripts/neko-watchdog.sh` now reports a running-but-unhealthy bot, not just
+  a dead unit.
 - **Runtime state has one home**: `src/config/paths.py` resolves `config.json`,
   `user_settings.json`, `global_settings.json`, `wishlists.json`, `feedback.json`,
   `cache_data.xlsx` and `price_history.json` inside `NEKO_DATA_DIR` (default

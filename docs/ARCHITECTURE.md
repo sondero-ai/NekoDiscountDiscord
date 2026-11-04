@@ -47,6 +47,27 @@ deal_pipeline.fetch_deals()
 path and compares byte-for-byte against `tests/fixtures/expected_deals.json`.
 Regenerate with `python tools/update_store_golden.py`, verify with `--check`.
 
+## Health surface
+
+Two artefacts answer "is the bot actually working?":
+
+- `data/gateway_heartbeat.json` — written by `on_ready` and refreshed every 5 minutes
+  (`src/utils/heartbeat.py`). A live process with a stale heartbeat means the gateway
+  session dropped.
+- `python -m src.healthcheck` — checks token, data directory, cache workbook, heartbeat
+  and one cheap request per store. Exit 0 when all pass, 1 otherwise. `--json` prints a
+  single `HEALTHCHECK_JSON {...}` line (startup logging also writes to stdout, so the
+  sentinel is what a consumer greps); `--no-network` skips the store probes.
+
+`scripts/neko-watchdog.sh` runs the healthcheck when the unit is up, prints nothing
+while healthy, and otherwise reports exactly which check failed. The Hermes cron job
+`neko-discount watchdog` calls it every 15 minutes and delivers the output verbatim.
+
+Store faults are distinguishable in the journal: clients raise `StoreError`,
+`StoreRateLimited` (429, with `retry_after`) or `StoreSchemaChanged` (payload no longer
+has the shape we parse), the pipeline logs `<store>_fetch_failed` with the class and
+status, and keeps the deals from the stores that did answer.
+
 ## Runtime state
 
 Every writable file goes through `src/config/paths.py`:

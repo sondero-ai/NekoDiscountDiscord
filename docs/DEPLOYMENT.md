@@ -80,7 +80,23 @@ it finds in the working directory into `NEKO_DATA_DIR`, keeping a timestamped co
 it keeps the `NEKO_DATA_DIR` copy and says so — check that log line, because a stale
 working-directory copy is the usual cause of "my settings are gone".
 
-## 5. Verify
+## 5. Monitor
+
+```bash
+python -m src.healthcheck              # reads the token, data dir, cache, heartbeat, stores
+python -m src.healthcheck --json       # one HEALTHCHECK_JSON {...} line for scripts
+python -m src.healthcheck --no-network # local checks only, no store requests
+./scripts/neko-watchdog.sh             # silent while healthy, precise alert otherwise
+```
+
+The watchdog is wired to the Hermes cron job `neko-discount watchdog` (every 15 min),
+which delivers its output to Discord. It reports two states:
+
+- `🔴 neko-discount is failed` — the unit is down (with the last 6 journal lines);
+- `🟠 neko-discount is running but unhealthy` — the unit is up but a check failed, e.g.
+  `gateway_heartbeat: stale: last heartbeat 10800s ago (pid 46486)`.
+
+## 6. Verify
 
 ```bash
 systemctl is-active neko-discount

@@ -248,6 +248,18 @@ backup under `data/backup-<timestamp>/`.
 
 ### R3 — Troubleshooting surface
 
+**Status:** done, in two commits. `src/api/errors.py` carries the store taxonomy,
+clients raise instead of returning an empty list, `deal_pipeline._fetch_store()` logs
+`<store>_fetch_failed` with class and status and keeps the other stores' deals while
+recording failures in an optional `failures` list. `log_event()` writes
+`event key=value` lines (no emoji) and the log file resolves under the project root.
+`python -m src.healthcheck` covers token, data dir, cache, gateway heartbeat and one
+request per store, with `--json` (sentinel line) and `--no-network` modes, and
+`scripts/neko-watchdog.sh` uses it so a degraded bot is reported as unhealthy rather
+than only when the unit dies. Gate evidence: a stale heartbeat produced
+`🟠 ... gateway_heartbeat: stale: last heartbeat 10800s ago (pid 46486)`, and the live
+journal shows `steam_fetch_started/steam_fetch_ok/epic_fetch_ok/gog_fetch_ok`.
+
 **Why:** F3, F4.
 
 **Changes**
@@ -372,7 +384,7 @@ cog             -> no blanket except; tree.on_error handles anything unexpected
 | 1 | Golden fixtures (part of R1, committed first) | fixture replay green on untouched code |
 | 2 | R1 store adapters | done — golden output identical, 39 commands, suite green |
 | 3 | R2 data dir | done — bot runs from `/tmp`, state intact, suite green |
-| 4 | R3 logging/errors/healthcheck | healthcheck JSON valid, failing store visible, suite green |
+| 4 | R3 logging/errors/healthcheck | done — healthcheck JSON valid, failing store visible, suite green |
 | 5 | R4 cache backend | TTL matrix green, pandas not imported at runtime |
 | 6 | R5 renames | module sizes down, suite green |
 | 7 | Documentation | docs match the code as merged |
