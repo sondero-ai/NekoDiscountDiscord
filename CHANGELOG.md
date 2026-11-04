@@ -19,6 +19,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   byte-for-byte against `tests/fixtures/expected_deals.json`. Regenerate with
   `python tools/update_store_golden.py`, verify with `--check`.
 
+### Changed
+- **Runtime state has one home**: `src/config/paths.py` resolves `config.json`,
+  `user_settings.json`, `global_settings.json`, `wishlists.json`, `feedback.json`,
+  `cache_data.xlsx` and `price_history.json` inside `NEKO_DATA_DIR` (default
+  `<project>/data`), so the bot behaves the same whatever the working directory is.
+  On start it migrates state files left in the working directory, keeping a copy under
+  `data/backup-<timestamp>/`, and `.env` is loaded by absolute path.
+  Operational note: if a file exists in both places the `NEKO_DATA_DIR` copy wins and
+  the journal logs `kept the data copy`.
+
 ### Security
 - **The bot token can no longer be written to disk**: `config.json` is no longer
   seeded with `DISCORD_TOKEN`, a leftover value is stripped on load, and every

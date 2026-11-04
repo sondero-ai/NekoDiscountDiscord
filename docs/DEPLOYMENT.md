@@ -50,6 +50,7 @@ Group=boxd
 WorkingDirectory=/home/boxd/projects/neko-discount
 Environment=TZ=Asia/Jakarta
 Environment=PYTHONUNBUFFERED=1
+Environment=NEKO_DATA_DIR=/home/boxd/projects/neko-discount/data
 ExecStart=/home/boxd/projects/neko-discount/.venv/bin/python main.py
 Restart=always
 RestartSec=10
@@ -70,11 +71,27 @@ sudo systemctl enable --now neko-discount
 `TZ=Asia/Jakarta` matters: the daily push fires at `UPDATE_HOUR` computed with
 naive `datetime.now()`. Without it, 09:00 becomes 09:00 UTC (16:00 WIB).
 
+`NEKO_DATA_DIR` is where every runtime state file lives (`config.json`,
+`user_settings.json`, `global_settings.json`, `wishlists.json`, `feedback.json`,
+`cache_data.xlsx`, `price_history.json`). It defaults to `<project>/data`, so the bot
+can be started from any working directory. On first start the bot moves any state files
+it finds in the working directory into `NEKO_DATA_DIR`, keeping a timestamped copy under
+`data/backup-<timestamp>/`, and logs one line per file. If a file exists in both places
+it keeps the `NEKO_DATA_DIR` copy and says so — check that log line, because a stale
+working-directory copy is the usual cause of "my settings are gone".
+
 ## 5. Verify
 
 ```bash
 systemctl is-active neko-discount
 journalctl -u neko-discount -n 50 --no-pager | grep -E 'is active|commands synced|ERROR'
+```
+
+With a custom data directory, verify the state that was actually loaded:
+
+```bash
+ls -la data/
+journalctl -u neko-discount -n 60 --no-pager | grep -E 'Data directory|Migrated|kept the data copy'
 ```
 
 Done means: the unit is `active`, the journal shows

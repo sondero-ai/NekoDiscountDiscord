@@ -207,6 +207,15 @@ comparison runs in CI. **Rollback:** revert the single commit series; the shim k
 
 ### R2 — Data directory and config resolution
 
+**Status:** done. `src/config/paths.py` resolves every state file through
+`data_file()`/`NEKO_DATA_DIR`, `main.py` creates the directory and runs the migration
+(copy → size-check → move original into `data/backup-<timestamp>/`), and `load_dotenv`
+now reads the project `.env` by absolute path. Gate: started from `/tmp` with
+`NEKO_DATA_DIR` set, the process reported `MIN_DISCOUNT: 50`, 1 notification
+subscription and 1 wishlist — the same state the systemd unit loads. A stale scaffold
+copy that a local run had left in `data/` was caught by the "kept the data copy"
+warning and reconciled from the backup; that log line is the operational tripwire.
+
 **Why:** F5.
 
 **Changes**
@@ -362,7 +371,7 @@ cog             -> no blanket except; tree.on_error handles anything unexpected
 | --- | --- | --- |
 | 1 | Golden fixtures (part of R1, committed first) | fixture replay green on untouched code |
 | 2 | R1 store adapters | done — golden output identical, 39 commands, suite green |
-| 3 | R2 data dir | bot runs from `/tmp`, state intact, suite green |
+| 3 | R2 data dir | done — bot runs from `/tmp`, state intact, suite green |
 | 4 | R3 logging/errors/healthcheck | healthcheck JSON valid, failing store visible, suite green |
 | 5 | R4 cache backend | TTL matrix green, pandas not imported at runtime |
 | 6 | R5 renames | module sizes down, suite green |

@@ -4,11 +4,12 @@ from typing import Any
 
 from dotenv import load_dotenv
 
+from src.config.paths import ENV_FILE, data_file
 from src.constants.defaults import DEFAULTS
 from src.utils.logger import logger
 
-# Load environment variables
-load_dotenv()
+# Load environment variables from the project .env, whatever the cwd is
+load_dotenv(ENV_FILE)
 
 
 class ConfigManager:
@@ -23,7 +24,7 @@ class ConfigManager:
             raise ValueError("No Discord token found in .env")
 
         # Use defaults from constants module for missing values
-        self.excel_cache_file = os.getenv("EXCEL_CACHE_FILE", DEFAULTS.EXCEL_CACHE_FILE)
+        self.excel_cache_file = os.getenv("EXCEL_CACHE_FILE", str(data_file(DEFAULTS.EXCEL_CACHE_FILE)))
         self.scan_limit = int(os.getenv("SCAN_LIMIT", str(DEFAULTS.MAX_SCAN_LIMIT)))
         # Environment pins the value; config.json is the persisted fallback so that
         # /setdiscount survives a restart on hosts without MIN_DISCOUNT exported.
@@ -45,7 +46,7 @@ class ConfigManager:
         config.json, so a leftover value is dropped on load.
         """
         try:
-            with open("config.json") as f:
+            with open(data_file("config.json")) as f:
                 config = json.load(f)
             if config.pop("DISCORD_TOKEN", None):
                 logger.warning("Dropped a stored DISCORD_TOKEN from config.json; the token must live in .env only")
@@ -56,7 +57,7 @@ class ConfigManager:
                 "MIN_DISCOUNT": DEFAULTS.MIN_DISCOUNT,
                 "SCAN_LIMIT": DEFAULTS.MAX_SCAN_LIMIT,
             }
-            with open("config.json", "w") as f:
+            with open(data_file("config.json"), "w") as f:
                 json.dump(default_config, f, indent=2)
             return default_config
 
@@ -75,38 +76,38 @@ class ConfigManager:
     def _load_user_settings(self):
         """Load user settings from user_settings.json or create default if not exists"""
         try:
-            with open("user_settings.json") as f:
+            with open(data_file("user_settings.json")) as f:
                 return json.load(f)
         except FileNotFoundError:
             default_settings: dict[str, Any] = {}
-            with open("user_settings.json", "w") as f:
+            with open(data_file("user_settings.json"), "w") as f:
                 json.dump(default_settings, f, indent=2)
             return default_settings
 
     def _load_global_settings(self):
         """Load global settings from global_settings.json or create default if not exists"""
         try:
-            with open("global_settings.json") as f:
+            with open(data_file("global_settings.json")) as f:
                 return json.load(f)
         except FileNotFoundError:
             default_settings: dict[str, Any] = {}
-            with open("global_settings.json", "w") as f:
+            with open(data_file("global_settings.json"), "w") as f:
                 json.dump(default_settings, f, indent=2)
             return default_settings
 
     def save_user_settings(self):
         """Save user settings to file"""
-        with open("user_settings.json", "w") as f:
+        with open(data_file("user_settings.json"), "w") as f:
             json.dump(self.user_settings, f, indent=2)
 
     def save_config(self):
         """Save configuration to file"""
-        with open("config.json", "w") as f:
+        with open(data_file("config.json"), "w") as f:
             json.dump(self.config, f, indent=2)
 
     def save_global_settings(self):
         """Save global settings to file"""
-        with open("global_settings.json", "w") as f:
+        with open(data_file("global_settings.json"), "w") as f:
             json.dump(self.global_settings, f, indent=2)
 
     def update_config(self, key, value):

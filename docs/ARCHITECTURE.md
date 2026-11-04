@@ -13,6 +13,7 @@ src/api/                 store clients (Steam, Epic, GOG) + shared HTTP base
 src/models/              Deal / WishlistItem dataclasses
 src/ui/                  embed pagination views
 src/utils/               config, logging, rate limiting, caching, locales
+src/config/              runtime path resolution (NEKO_DATA_DIR, legacy migration)
 src/constants/           API endpoints, colors, emojis, defaults
 src/locales/             en / id message catalogues
 ```
@@ -45,6 +46,19 @@ deal_pipeline.fetch_deals()
 `tests/test_store_golden.py` replays recorded API payloads through this whole
 path and compares byte-for-byte against `tests/fixtures/expected_deals.json`.
 Regenerate with `python tools/update_store_golden.py`, verify with `--check`.
+
+## Runtime state
+
+Every writable file goes through `src/config/paths.py`:
+
+```
+data_file("config.json")  ->  $NEKO_DATA_DIR/config.json  (default: <project>/data/config.json)
+```
+
+`main.py` creates the directory, then migrates state files left in the working
+directory by older releases: copy, size-check, then move the original into
+`data/backup-<timestamp>/`. `.env` is also resolved by absolute path, so
+`cd /tmp && python /path/to/main.py` behaves exactly like the systemd unit.
 
 ## Extension loading
 

@@ -2,13 +2,14 @@ import json
 import os
 from datetime import datetime
 
+from src.config.paths import data_file
 from src.utils.logger import logger
 
 
 class FeedbackManager:
-    def __init__(self, feedback_file="feedback.json"):
+    def __init__(self, feedback_file=None):
         """Initialize FeedbackManager with JSON file storage"""
-        self.feedback_file = feedback_file
+        self.feedback_file = str(feedback_file or data_file("feedback.json"))
         self.feedback_list = self._load_feedback()
 
     def _load_feedback(self):

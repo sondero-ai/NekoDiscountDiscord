@@ -4,14 +4,15 @@ from datetime import datetime, timedelta
 import openpyxl
 import pandas as pd
 
+from src.config.paths import data_file
 from src.utils.logger import logger
 
 
 class ExcelCache:
     """Excel-based caching system for game deals"""
 
-    def __init__(self, cache_file="cache_data.xlsx"):
-        self.cache_file = cache_file
+    def __init__(self, cache_file=None):
+        self.cache_file = str(cache_file or data_file("cache_data.xlsx"))
         self.cache_duration = timedelta(minutes=15)  # Cache expires after 15 minutes
 
     def _sanitize_key(self, key):

@@ -3,13 +3,14 @@ import os
 from datetime import datetime
 from typing import Any
 
+from src.config.paths import data_file
 from src.utils.logger import logger
 
 
 class WishlistManager:
-    def __init__(self, wishlist_file="wishlists.json"):
+    def __init__(self, wishlist_file=None):
         self.wishlists = {}
-        self.wishlist_file = wishlist_file
+        self.wishlist_file = str(wishlist_file or data_file("wishlists.json"))
         self.load_wishlists()
 
     def load_wishlists(self):

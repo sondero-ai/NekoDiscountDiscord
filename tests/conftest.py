@@ -3,6 +3,7 @@ import copy
 import importlib
 import os
 import sys
+import tempfile
 
 import pytest
 
@@ -13,6 +14,9 @@ sys.path.insert(0, project_root)
 # src.utils.config_manager aborts at import time when the token is missing.
 os.environ.setdefault("DISCORD_TOKEN", "test-token")
 
+# Runtime state resolves through NEKO_DATA_DIR; keep the whole session out of the repo.
+os.environ.setdefault("NEKO_DATA_DIR", tempfile.mkdtemp(prefix="neko-test-data-"))
+
 # Register pytest-asyncio plugin
 pytest_plugins = ["pytest_asyncio"]
 
@@ -20,6 +24,12 @@ pytest_plugins = ["pytest_asyncio"]
 def _module(name):
     """Import a submodule even when the package re-exports a same-named object."""
     return importlib.import_module(name)
+
+
+@pytest.fixture(autouse=True)
+def per_test_data_dir(monkeypatch, tmp_path):
+    """Give every test its own DATA_DIR so state files land inside ``tmp_path``."""
+    monkeypatch.setenv("NEKO_DATA_DIR", str(tmp_path))
 
 
 @pytest.fixture(autouse=True)

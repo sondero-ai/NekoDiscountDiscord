@@ -3,10 +3,11 @@ import json
 import os
 from typing import Any
 
+from src.config.paths import data_file
 from src.utils.logger import logger
 
 # File to store price history data
-PRICE_HISTORY_FILE = "data/price_history.json"
+PRICE_HISTORY_FILE = str(data_file("price_history.json"))
 
 
 class PriceHistoryManager:

@@ -13,6 +13,7 @@ Group=boxd
 WorkingDirectory=/home/boxd/projects/neko-discount
 Environment=TZ=Asia/Jakarta
 Environment=PYTHONUNBUFFERED=1
+Environment=NEKO_DATA_DIR=/home/boxd/projects/neko-discount/data
 ExecStart=/home/boxd/projects/neko-discount/.venv/bin/python main.py
 Restart=always
 RestartSec=10
