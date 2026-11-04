@@ -10,8 +10,6 @@ import pytest
 from src.services.cache import SqliteCacheBackend
 from tests.support import FakeBot, FakeChannel, FakeInteraction, FakeUser
 
-excel_module = importlib.import_module("src.utils.excel_cache")
-
 security_module = importlib.import_module("src.utils.security")
 theme_module = importlib.import_module("src.utils.theme_manager")
 language_module = importlib.import_module("src.utils.language_manager")
@@ -151,25 +149,6 @@ class TestSqliteCacheBackend:
         assert removed == 1
         assert cache.get("fresh") == [{"title": "Fresh"}]
         assert cache.get("stale") is None
-
-
-class TestExcelCacheShim:
-    """The old class still works, but only forwards to the new backend."""
-
-    def test_shim_round_trips_data(self, tmp_path):
-        with pytest.warns(DeprecationWarning):
-            cache = excel_module.ExcelCache(str(tmp_path / "legacy.sqlite3"))
-
-        cache.save_data("deals", [{"title": "Hades"}])
-
-        assert [row["title"] for row in cache.get_data("deals")] == ["Hades"]
-
-    def test_shim_keeps_cache_file_attribute(self, tmp_path):
-        with pytest.warns(DeprecationWarning):
-            cache = excel_module.ExcelCache(str(tmp_path / "legacy.sqlite3"))
-
-        assert cache.cache_file == str(tmp_path / "legacy.sqlite3")
-        assert cache.clear_all() == 0
 
 
 class TestSecurity:

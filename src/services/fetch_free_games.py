@@ -1,6 +1,7 @@
 from typing import Any
 
-from src.services.fetch_deals import fetch_deals, is_free_deal
+from src.services.deal_filters import is_free_deal
+from src.services.deal_pipeline import fetch_deals
 from src.utils.logger import logger
 
 

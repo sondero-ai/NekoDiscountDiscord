@@ -7,7 +7,7 @@ from discord.ext import commands
 
 from src.constants.colors import EmbedColors
 from src.locales import get_message
-from src.services.fetch_deals import fetch_deals
+from src.services.deal_pipeline import fetch_deals
 from src.services.price_history import add_price_point, is_all_time_low
 from src.ui.pagination import PaginationView
 from src.utils.config_manager import config_manager
@@ -105,7 +105,7 @@ class DealCog(commands.Cog):
                 if not deal.get("store_color"):
                     deal["store_color"] = store_colors.get(deal.get("store", "Steam"), [0, 0, 0])
                 if "discount_percent" not in deal:
-                    from src.services.fetch_deals import get_discount_percentage
+                    from src.services.deal_filters import get_discount_percentage
 
                     deal["discount_percent"] = get_discount_percentage(deal.get("price", ""))
                 if not deal.get("duration"):

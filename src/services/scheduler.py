@@ -4,7 +4,7 @@ import datetime
 import discord
 
 from src.services.cache import deal_cache
-from src.services.fetch_deals import fetch_deals
+from src.services.deal_pipeline import fetch_deals
 from src.utils.config_manager import config_manager
 from src.utils.discord_webhook import webhook_manager
 from src.utils.logger import logger

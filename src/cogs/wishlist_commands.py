@@ -1,4 +1,3 @@
-import asyncio
 import datetime
 
 import discord
@@ -7,9 +6,9 @@ from discord.ext import commands
 
 from src.constants.defaults import DEFAULTS
 from src.locales import get_message
-from src.services.fetch_deals import fetch_deals
 from src.services.leaderboard import leaderboard_manager
 from src.services.wishlist import wishlist_manager
+from src.ui.wishlist_views import ClearWishlistConfirmView
 from src.utils.config_manager import config_manager
 from src.utils.language_manager import language_manager
 from src.utils.logger import logger
@@ -19,131 +18,6 @@ from src.utils.theme_manager import get_theme
 # Use the shared singleton: a second WishlistManager keeps its own copy of
 # wishlists.json, so writes made by the cogs were invisible to the notification
 # service and each save overwrote the other's changes.
-
-# Common game titles for autocomplete
-_GAME_CACHE: set[str] = set()
-
-
-async def get_game_autocomplete(interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
-    """Provide autocomplete for game titles"""
-    # Get user's wishlist first
-    user_id = str(interaction.user.id)
-    wishlist = wishlist_manager.get_wishlist(user_id)
-    user_games = [game["title"] for game in wishlist]
-
-    # Combine with popular games cache
-    global _GAME_CACHE
-    if len(_GAME_CACHE) < 10:
-        # Initial popular games if cache is empty
-        _GAME_CACHE.update(
-            [
-                "Grand Theft Auto V",
-                "The Witcher 3",
-                "Red Dead Redemption 2",
-                "Cyberpunk 2077",
-                "Elden Ring",
-                "Baldur's Gate 3",
-                "Counter-Strike 2",
-                "Minecraft",
-                "Fortnite",
-                "Call of Duty",
-                "FIFA 23",
-                "Assassin's Creed",
-                "Destiny 2",
-            ]
-        )
-        # Populate in background
-        asyncio.create_task(populate_game_cache(interaction.client))
-
-    # Filter by current input
-    all_games = list(_GAME_CACHE) + user_games
-    filtered_games = [game for game in all_games if current.lower() in game.lower()] if current else all_games[:25]
-
-    # Convert to choices format
-    choices = [
-        app_commands.Choice(name=game, value=game)
-        for game in sorted(set(filtered_games))[:25]  # Remove duplicates and limit to 25
-    ]
-
-    return choices
-
-
-async def populate_game_cache(bot):
-    """Populate game cache with popular games from the API"""
-    try:
-        # Fetch games from multiple regions to get a diverse set
-        regions = ["us", "gb", "de"]
-        all_games = set()
-
-        for region in regions:
-            deals = await fetch_deals(region=region, limit=30)
-            game_titles = [deal["title"] for deal in deals if "title" in deal]
-            all_games.update(game_titles)
-
-        # Update global cache
-        global _GAME_CACHE
-        _GAME_CACHE.update(all_games)
-        logger.info(f"✅ Game cache updated with {len(_GAME_CACHE)} titles")
-    except Exception as e:
-        logger.error(f"❌ Error populating game cache: {e}")
-
-
-class ClearWishlistConfirmView(discord.ui.View):
-    """Confirmation view for /clearwishlist with confirm and cancel buttons."""
-
-    def __init__(self, invoker_id: int, lang: str, game_count: int) -> None:
-        super().__init__(timeout=60)  # 60 second timeout
-        self.invoker_id = invoker_id
-        self.lang = lang
-        self.game_count = game_count
-        # Localized labels are applied here because the decorator runs at class creation time.
-        self.confirm_button.label = get_message("button.confirm", lang)
-        self.cancel_button.label = get_message("button.cancel", lang)
-
-    async def _reject_foreign_click(self, interaction: discord.Interaction) -> bool:
-        """Reply with a permission error when someone else clicks a button."""
-        if interaction.user.id != self.invoker_id:
-            await interaction.response.send_message(
-                f"❌ {get_message('error.no_permission', self.lang)}", ephemeral=True
-            )
-            return True
-        return False
-
-    @discord.ui.button(label="Confirm", style=discord.ButtonStyle.danger)
-    async def confirm_button(
-        self, interaction: discord.Interaction, button: discord.ui.Button["ClearWishlistConfirmView"]
-    ) -> None:
-        if await self._reject_foreign_click(interaction):
-            return
-
-        # Clear the wishlist
-        wishlist_manager.clear_wishlist(str(self.invoker_id))
-
-        # Update message
-        success_embed = discord.Embed(
-            title=f"✅ {get_message('embed.success_title', self.lang)}",
-            description=get_message("success.wishlist_cleared", self.lang),
-            color=discord.Color.green(),
-        )
-
-        await interaction.response.edit_message(embed=success_embed, view=None)
-        logger.info(f"✅ User {self.invoker_id} cleared their wishlist ({self.game_count} games)")
-
-    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
-    async def cancel_button(
-        self, interaction: discord.Interaction, button: discord.ui.Button["ClearWishlistConfirmView"]
-    ) -> None:
-        if await self._reject_foreign_click(interaction):
-            return
-
-        # Update message
-        cancel_embed = discord.Embed(
-            title=f"❌ {get_message('embed.error_title', self.lang)}",
-            description=get_message("warning.cancelled", self.lang),
-            color=discord.Color.red(),
-        )
-
-        await interaction.response.edit_message(embed=cancel_embed, view=None)
 
 
 class WishlistCog(commands.Cog):

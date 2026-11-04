@@ -9,6 +9,8 @@ import pytest
 from tests.support import FakeBot, FakeChannel, FakeGuild, FakeInteraction, FakeUser, call_command, make_deal
 
 wishlist_cog_module = importlib.import_module("src.cogs.wishlist_commands")
+autocomplete_module = importlib.import_module("src.ui.autocomplete")
+wishlist_views_module = importlib.import_module("src.ui.wishlist_views")
 notification_cog_module = importlib.import_module("src.cogs.notification_commands")
 scheduler_cog_module = importlib.import_module("src.cogs.scheduler")
 config_module = importlib.import_module("src.utils.config_manager")
@@ -136,10 +138,10 @@ class TestWishlistClear:
         await call_command(wishlist_cog_module.WishlistCog.clearwishlist, cog, interaction)
 
         view = interaction.response.messages[-1]["kwargs"]["view"]
-        assert isinstance(view, wishlist_cog_module.ClearWishlistConfirmView)
+        assert isinstance(view, wishlist_views_module.ClearWishlistConfirmView)
 
         button_interaction = FakeInteraction()
-        await wishlist_cog_module.ClearWishlistConfirmView.confirm_button(view, button_interaction, None)
+        await wishlist_views_module.ClearWishlistConfirmView.confirm_button(view, button_interaction, None)
 
         assert wishlist_manager.get_wishlist("1") == []
         assert button_interaction.response.edits
@@ -153,7 +155,7 @@ class TestWishlistClear:
         view = interaction.response.messages[-1]["kwargs"]["view"]
 
         button_interaction = FakeInteraction()
-        await wishlist_cog_module.ClearWishlistConfirmView.cancel_button(view, button_interaction, None)
+        await wishlist_views_module.ClearWishlistConfirmView.cancel_button(view, button_interaction, None)
 
         assert len(wishlist_manager.get_wishlist("1")) == 1
         assert button_interaction.response.edits
@@ -167,7 +169,7 @@ class TestWishlistClear:
         view = interaction.response.messages[-1]["kwargs"]["view"]
 
         intruder = FakeInteraction(user=FakeUser(user_id=42))
-        await wishlist_cog_module.ClearWishlistConfirmView.confirm_button(view, intruder, None)
+        await wishlist_views_module.ClearWishlistConfirmView.confirm_button(view, intruder, None)
 
         assert len(wishlist_manager.get_wishlist("1")) == 1
         assert intruder.response.messages
@@ -180,18 +182,18 @@ class TestWishlistAutocomplete:
         async def fake_populate(bot):
             calls.append(bot)
 
-        monkeypatch.setattr(wishlist_cog_module, "populate_game_cache", fake_populate)
-        monkeypatch.setattr(wishlist_cog_module, "_GAME_CACHE", set())
+        monkeypatch.setattr(autocomplete_module, "populate_game_cache", fake_populate)
+        monkeypatch.setattr(autocomplete_module, "_GAME_CACHE", set())
         wishlist_manager.wishlists["1"] = [{"title": "Hades II"}]
 
-        choices = await wishlist_cog_module.get_game_autocomplete(FakeInteraction(), "hades")
+        choices = await autocomplete_module.get_game_autocomplete(FakeInteraction(), "hades")
 
         assert [choice.value for choice in choices] == ["Hades II"]
 
     async def test_autocomplete_without_query(self, monkeypatch):
-        monkeypatch.setattr(wishlist_cog_module, "_GAME_CACHE", {f"Game {index}" for index in range(30)})
+        monkeypatch.setattr(autocomplete_module, "_GAME_CACHE", {f"Game {index}" for index in range(30)})
 
-        choices = await wishlist_cog_module.get_game_autocomplete(FakeInteraction(), "")
+        choices = await autocomplete_module.get_game_autocomplete(FakeInteraction(), "")
 
         assert len(choices) == 25
 
@@ -199,20 +201,20 @@ class TestWishlistAutocomplete:
         async def fake_fetch(**kwargs):
             return [make_deal(title="A"), make_deal(title="B"), {}]
 
-        monkeypatch.setattr(wishlist_cog_module, "fetch_deals", fake_fetch)
-        monkeypatch.setattr(wishlist_cog_module, "_GAME_CACHE", set())
+        monkeypatch.setattr(autocomplete_module, "fetch_deals", fake_fetch)
+        monkeypatch.setattr(autocomplete_module, "_GAME_CACHE", set())
 
-        await wishlist_cog_module.populate_game_cache(FakeBot())
+        await autocomplete_module.populate_game_cache(FakeBot())
 
-        assert {"A", "B"}.issubset(wishlist_cog_module._GAME_CACHE)
+        assert {"A", "B"}.issubset(autocomplete_module._GAME_CACHE)
 
     async def test_populate_game_cache_handles_errors(self, monkeypatch):
         async def fake_fetch(**kwargs):
             raise RuntimeError("boom")
 
-        monkeypatch.setattr(wishlist_cog_module, "fetch_deals", fake_fetch)
+        monkeypatch.setattr(autocomplete_module, "fetch_deals", fake_fetch)
 
-        await wishlist_cog_module.populate_game_cache(FakeBot())
+        await autocomplete_module.populate_game_cache(FakeBot())
 
 
 class FakeNotificationService:

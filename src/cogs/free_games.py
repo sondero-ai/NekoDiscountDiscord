@@ -5,7 +5,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from src.services.fetch_deals import fetch_deals, is_free_deal
+from src.services.deal_filters import is_free_deal
+from src.services.deal_pipeline import fetch_deals
 from src.ui.pagination import PaginationView
 from src.utils.config_manager import config_manager
 from src.utils.embed_styles import (

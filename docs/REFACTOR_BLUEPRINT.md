@@ -350,10 +350,15 @@ TTL matrix as the old one (fresh, expired, missing, corrupt).
    the command and the view.
 4. Keep `src/cogs/*` otherwise untouched.
 
+**Status:** done.
+
 **Acceptance**
 
-- No module over 350 LOC; `git grep -n "from src.cogs.test_scheduler"` empty.
-- Command tree identical; test suite green (`tests/test_cogs_test_scheduler.py` renamed to match).
+- No module over 350 LOC (`settings_commands.py` 347, `wishlist_commands.py` 336,
+  `notification_service.py` 316); `git grep -n "from src.cogs.test_scheduler"` empty.
+- Command tree identical (39 commands, same order); suite green
+  (`tests/test_cogs_test_scheduler.py` renamed to match).
+- Both compatibility shims deleted: `src/services/fetch_deals.py`, `src/utils/excel_cache.py`.
 
 **Effort:** 1 h.
 
@@ -397,7 +402,7 @@ cog             -> no blanket except; tree.on_error handles anything unexpected
 | 3 | R2 data dir | done — bot runs from `/tmp`, state intact, suite green |
 | 4 | R3 logging/errors/healthcheck | done — healthcheck JSON valid, failing store visible, suite green |
 | 5 | R4 cache backend | done — TTL matrix green, pandas not imported at runtime |
-| 6 | R5 renames | module sizes down, suite green |
+| 6 | R5 names and file sizes | done — no module over 350 LOC, 39 commands identical, suite green |
 | 7 | Documentation | docs match the code as merged |
 
 After every gate: `sudo systemctl restart neko-discount` + journal check + smoke test

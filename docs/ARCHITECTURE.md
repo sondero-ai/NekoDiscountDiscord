@@ -11,8 +11,9 @@ src/cogs/                one Cog per command group (slash commands only)
 src/services/            business logic: deal pipeline, scheduling, notifications
 src/api/                 store clients (Steam, Epic, GOG) + shared HTTP base
 src/models/              Deal / WishlistItem dataclasses
-src/ui/                  embed pagination views
-src/utils/               config, logging, rate limiting, legacy cache shim, locales
+src/ui/                  Discord-facing pieces: pagination, autocomplete, views, embeds
+src/content/             static copy: help text and command descriptions
+src/utils/               config, logging, rate limiting, config rendering
 src/config/              runtime path resolution (NEKO_DATA_DIR, legacy migration)
 src/constants/           API endpoints, colors, emojis, defaults
 src/locales/             en / id message catalogues
@@ -25,16 +26,16 @@ src/locales/             en / id message catalogues
            ->  src/services/deal_pipeline.py      fan-in from all stores
            ->  src/api/{steam,epic,gog}_client.py per-store HTTP + parsing
            ->  src/services/deal_filters.py       free/genre/search/discount predicates
-           ->  src/utils/excel_cache.py           cache hit avoids re-scan
+           ->  src/services/cache.py              cache hit avoids re-scan
            ->  src/ui/pagination.py               embed rendering
 ```
 
 Every layer only talks to the layer below it. Cogs never call `aiohttp`
 directly; API clients never format Discord embeds.
 
-There is exactly one parser per store. `src/services/fetch_deals.py` is a
-deprecated shim from before the split — new code imports from `deal_pipeline`,
-`deal_filters` or the client directly.
+There is exactly one parser per store, and no compatibility shims: import from
+`deal_pipeline`, `deal_filters` or the client directly. `format_price_by_region`
+exists once, on `BaseAPIClient`.
 
 ```
 deal_pipeline.fetch_deals()
@@ -113,10 +114,21 @@ Long-running tasks are owned by services, not cogs:
   (default 09:00) in the process timezone. The systemd unit pins
   `TZ=Asia/Jakarta`, so "09:00" means WIB.
 - `services/notification_service.py` — subscription checks and wishlist hits.
+- `services/notification_scheduler.py` — start/stop and the periodic loop.
+- `services/notification_formatter.py` — embed layout for each notification type.
+- `services/notification_sender.py` — per-channel send and its error handling.
 - `services/price_history.py` — per-title price tracking for all-time-low flags.
 
 Tasks are created inside an async context (cog load or `on_ready`), never at
 import time.
+
+## Settings writes
+
+Cogs validate nothing beyond the shape of the argument: `services/user_preferences.py`
+owns the rules (valid regions, 1..100 bounds, theme names) and the persistence, so
+`/setregion`, `/setdiscount`, `/setscan` and `/settheme` share one implementation and
+one set of tests. Changing the region clears the deal cache because prices are cached
+with the currency baked in.
 
 ## State and configuration
 

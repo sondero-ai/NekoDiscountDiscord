@@ -192,12 +192,11 @@ class TestSettingsCog:
 
         assert interaction.followup.messages
 
-    async def test_send_error_embed_uses_followup(self):
+    async def test_send_error_uses_followup_when_the_interaction_is_done(self):
         interaction = FakeInteraction()
         interaction.response.done = True
-        cog = settings_module.SettingsCog(FakeBot())
 
-        await cog.send_error_embed(interaction, "boom")
+        await settings_module.send_error(interaction, "boom")
 
         assert interaction.followup.messages
 

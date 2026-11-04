@@ -32,7 +32,7 @@ from tests.store_replay import (  # noqa: E402
 
 async def collect() -> dict:
     """Replay every fixture scenario through the current implementation."""
-    module = importlib.import_module("src.services.fetch_deals")
+    module = importlib.import_module("src.services.deal_pipeline")
     routes = load_routes()
     original = aiohttp.ClientSession
     aiohttp.ClientSession = lambda *args, **kwargs: ReplaySession(routes, *args, **kwargs)

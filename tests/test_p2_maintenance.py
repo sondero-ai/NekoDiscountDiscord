@@ -11,8 +11,10 @@ import pytest
 
 from src.services.cache import SqliteCacheBackend
 
-fetch_deals_module = importlib.import_module("src.services.fetch_deals")
+fetch_deals_module = importlib.import_module("src.services.deal_filters")
+epic_client_module = importlib.import_module("src.api.epic_client")
 pipeline_module = importlib.import_module("src.services.deal_pipeline")
+user_preferences_module = importlib.import_module("src.services.user_preferences")
 cache_module = importlib.import_module("src.services.cache")
 rate_limiter_module = importlib.import_module("src.utils.rate_limiter")
 feedback_cog_module = importlib.import_module("src.cogs.feedback_commands")
@@ -64,10 +66,10 @@ class TestEpicPromotionClassification:
         ],
     )
     def test_status(self, promotions, expected):
-        assert fetch_deals_module.parse_epic_promotion(promotions) == expected
+        assert epic_client_module.parse_epic_promotion(promotions) == expected
 
     def test_active_promotion_wins_over_upcoming(self):
-        status, _ = fetch_deals_module.parse_epic_promotion(
+        status, _ = epic_client_module.parse_epic_promotion(
             {
                 "promotionalOffers": [{"promotionalOffers": [{"discountSetting": {"discountPercentage": 0}}]}],
                 "upcomingPromotionalOffers": [{}],
@@ -104,7 +106,7 @@ class TestSharedCacheBackend:
         assert pipeline_module.deal_cache is shared
         assert feedback_cog_module.deal_cache is shared
         assert info_cog_module.deal_cache is shared
-        assert settings_cog_module.deal_cache is shared
+        assert user_preferences_module.deal_cache is shared
 
 
 class TestClearExpired:

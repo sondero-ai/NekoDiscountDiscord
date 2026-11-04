@@ -11,7 +11,7 @@ import pytest
 
 from tests.store_replay import dump_expected, load_expected, patch_http
 
-fetch_deals_module = importlib.import_module("src.services.fetch_deals")
+fetch_deals_module = importlib.import_module("src.services.deal_pipeline")
 
 
 async def steam_featured():

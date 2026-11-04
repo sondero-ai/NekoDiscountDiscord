@@ -13,7 +13,7 @@ from src.api.errors import StoreError
 from src.api.steam_client import SteamClient
 from tests.support import async_getter, async_setter, sample_deals
 
-fetch_deals_module = importlib.import_module("src.services.fetch_deals")
+fetch_deals_module = importlib.import_module("src.services.deal_pipeline")
 pipeline_module = importlib.import_module("src.services.deal_pipeline")
 cache_module = importlib.import_module("src.services.cache")
 

@@ -1,4 +1,3 @@
-import datetime
 import json
 import os
 
@@ -7,7 +6,20 @@ from discord import app_commands
 from discord.ext import commands
 
 from src.locales import get_message
-from src.services.cache import deal_cache
+from src.services.user_preferences import (
+    CURRENCY_LABELS,
+    VALID_REGIONS,
+    VALID_THEMES,
+    set_language,
+    set_min_discount,
+    set_region,
+    set_scan_limit,
+    set_theme,
+)
+from src.ui.autocomplete import language_autocomplete
+from src.ui.embeds import send_error
+from src.ui.theme_preview import theme_preview_embed
+from src.utils.config_display import describe_config_changes
 from src.utils.config_manager import config_manager
 from src.utils.language_manager import language_manager
 from src.utils.logger import logger
@@ -18,57 +30,12 @@ from src.utils.security import (
 )
 from src.utils.theme_manager import get_theme, setup_theme
 
-# Config keys whose values are credentials and must never be echoed back to Discord.
-SENSITIVE_KEY_MARKERS = ("TOKEN", "WEBHOOK", "SECRET", "PASSWORD", "API_KEY", "PRIVATE_KEY")
-
-
-def is_sensitive_key(key: str) -> bool:
-    """Return True when a config key holds a credential."""
-    return any(marker in key.upper() for marker in SENSITIVE_KEY_MARKERS)
-
-
-def format_config_value(key: str, value: object) -> str:
-    """Render a config value for display, masking credentials."""
-    if is_sensitive_key(key):
-        return "`<redacted>`"
-    return f"`{value}`"
-
-
-async def language_autocomplete(interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
-    """Provide autocomplete suggestions for languages"""
-    languages = {"en": "English 🇺🇸", "id": "Indonesian 🇮🇩"}
-
-    if current:
-        # Filter based on current input
-        filtered_langs = {
-            code: name
-            for code, name in languages.items()
-            if current.lower() in code.lower() or current.lower() in name.lower()
-        }
-    else:
-        filtered_langs = languages
-
-    # Convert to choices format
-    choices = [app_commands.Choice(name=name, value=code) for code, name in filtered_langs.items()]
-
-    return choices[:25]  # Discord limits to 25 choices
-
 
 class SettingsCog(commands.Cog):
     """Cog exposing user and bot configuration commands."""
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
-
-    async def send_error_embed(self, interaction: discord.Interaction, message: str, lang: str = "en") -> None:
-        """Send an error message as an ephemeral message"""
-        embed = discord.Embed(
-            title=f"❌ {get_message('embed.error_title', lang)}", description=message, color=discord.Color.red()
-        )
-        if interaction.response.is_done():
-            await interaction.followup.send(embed=embed, ephemeral=True)
-        else:
-            await interaction.response.send_message(embed=embed, ephemeral=True)
 
     @app_commands.command(name="language", description="Atur bahasa pilihan kamu (id/en)")
     @app_commands.describe(bahasa="Bahasa pilihan kamu")
@@ -82,32 +49,28 @@ class SettingsCog(commands.Cog):
             user_id = str(interaction.user.id)
             current_lang = language_manager.get_user_language(user_id)
 
-            # Validate language
-            available_langs = language_manager.get_available_languages()
-            if bahasa not in available_langs:
-                await self.send_error_embed(
+            if not set_language(user_id, bahasa):
+                await send_error(
                     interaction,
-                    get_message("error.invalid_language", current_lang, languages=", ".join(available_langs)),
+                    get_message(
+                        "error.invalid_language",
+                        current_lang,
+                        languages=", ".join(language_manager.get_available_languages()),
+                    ),
                     current_lang,
                 )
                 return
 
-            # Set user language
-            success = language_manager.set_user_language(user_id, bahasa)
+            # Use the new language for the response
+            embed = discord.Embed(
+                title=f"✅ {get_message('embed.success_title', bahasa)}",
+                description=get_message("success.language_set", bahasa),
+                color=discord.Color.green(),
+            )
+            embed.set_footer(text=get_message("footer.language_set", bahasa))
 
-            if success:
-                # Use the new language for the response
-                embed = discord.Embed(
-                    title=f"✅ {get_message('embed.success_title', bahasa)}",
-                    description=get_message("success.language_set", bahasa),
-                    color=discord.Color.green(),
-                )
-                embed.set_footer(text=get_message("footer.language_set", bahasa))
-
-                await interaction.followup.send(embed=embed, ephemeral=True)
-                logger.info(f"✅ Bahasa untuk pengguna {user_id} diatur ke {bahasa}")
-            else:
-                await self.send_error_embed(interaction, get_message("error.generic", current_lang), current_lang)
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            logger.info(f"✅ Bahasa untuk pengguna {user_id} diatur ke {bahasa}")
 
         except Exception as e:
             logger.error(f"❌ Error saat mengatur bahasa: {e}")
@@ -115,7 +78,7 @@ class SettingsCog(commands.Cog):
                 lang = language_manager.get_user_language(str(interaction.user.id))
             except Exception:
                 lang = "en"
-            await self.send_error_embed(interaction, get_message("error.generic", lang), lang)
+            await send_error(interaction, get_message("error.generic", lang), lang)
 
     @app_commands.command(name="setregion", description="Atur region mata uang untuk harga game (us/id/jp)")
     @app_commands.describe(kode_region="Kode region: us (USD), id (IDR), jp (JPY)")
@@ -130,29 +93,18 @@ class SettingsCog(commands.Cog):
             user_id = str(interaction.user.id)
             lang = language_manager.get_user_language(user_id)
 
-            # Validate region
-            valid_regions = ["us", "id", "jp"]
-            if kode_region.lower() not in valid_regions:
-                await self.send_error_embed(
-                    interaction, get_message("error.invalid_region", lang, regions=", ".join(valid_regions)), lang
+            region = await set_region(user_id, kode_region)
+            if region is None:
+                await send_error(
+                    interaction, get_message("error.invalid_region", lang, regions=", ".join(VALID_REGIONS)), lang
                 )
                 return
-
-            # Map region to currency
-            currency_map = {"us": "USD ($)", "id": "IDR (Rp)", "jp": "JPY (¥)"}
-
-            # Update user settings using the proper method
-            config_manager.set_user_preference(user_id, "region", kode_region.lower())
-
-            # Clear all cache to ensure fresh data with new region
-            await deal_cache.aclear_all()
-            logger.info(f"🔄 Cleared all cache after region change for user {user_id}")
 
             # Create response based on language
             embed = discord.Embed(
                 title=f"✅ {get_message('embed.success_title', lang)}",
                 description=get_message(
-                    "success.region_set", lang, region=kode_region.upper(), currency=currency_map[kode_region.lower()]
+                    "success.region_set", lang, region=region.upper(), currency=CURRENCY_LABELS[region]
                 ),
                 color=discord.Color.green(),
             )
@@ -164,7 +116,7 @@ class SettingsCog(commands.Cog):
             embed.set_footer(text=get_message("footer.currency_format", lang))
 
             await interaction.followup.send(embed=embed, ephemeral=True)
-            logger.info(f"✅ Region untuk pengguna {user_id} diatur ke {kode_region.lower()}")
+            logger.info(f"✅ Region untuk pengguna {user_id} diatur ke {region}")
 
         except Exception as e:
             logger.error(f"❌ Error saat mengatur region: {e}")
@@ -172,7 +124,7 @@ class SettingsCog(commands.Cog):
                 lang = language_manager.get_user_language(str(interaction.user.id))
             except Exception:
                 lang = "en"
-            await self.send_error_embed(interaction, get_message("error.generic", lang), lang)
+            await send_error(interaction, get_message("error.generic", lang), lang)
 
     @app_commands.command(name="setdiscount", description="Atur persentase minimum diskon untuk promo")
     @app_commands.describe(persen="Nilai persentase diskon minimum (1-100)")
@@ -191,14 +143,9 @@ class SettingsCog(commands.Cog):
 
             await interaction.response.defer(thinking=True, ephemeral=True)
 
-            if persen < 1 or persen > 100:
-                await self.send_error_embed(interaction, get_message("error.invalid_discount", lang), lang)
+            if not set_min_discount(persen):
+                await send_error(interaction, get_message("error.invalid_discount", lang), lang)
                 return
-
-            # Persist to config.json and apply immediately, without a restart
-            config_manager.config["MIN_DISCOUNT"] = persen
-            config_manager.min_discount = persen
-            config_manager.save_config()
 
             # Create success embed
             embed = discord.Embed(
@@ -226,7 +173,7 @@ class SettingsCog(commands.Cog):
                 lang = language_manager.get_user_language(str(interaction.user.id))
             except Exception:
                 lang = "en"
-            await self.send_error_embed(interaction, get_message("error.generic", lang), lang)
+            await send_error(interaction, get_message("error.generic", lang), lang)
 
     @app_commands.command(name="setscan", description="Atur jumlah hasil scan per toko (maksimal 100)")
     @app_commands.describe(limit="Jumlah hasil maksimum per store (1-100)")
@@ -245,13 +192,9 @@ class SettingsCog(commands.Cog):
 
             await interaction.response.defer(thinking=True, ephemeral=True)
 
-            if limit < 1 or limit > 100:
-                await self.send_error_embed(interaction, get_message("error.invalid_scan_limit", lang), lang)
+            if not set_scan_limit(limit):
+                await send_error(interaction, get_message("error.invalid_scan_limit", lang), lang)
                 return
-
-            # Update config
-            config_manager.config["SCAN_LIMIT"] = limit
-            config_manager.save_config()
 
             # Create success embed
             embed = discord.Embed(
@@ -279,7 +222,7 @@ class SettingsCog(commands.Cog):
                 lang = language_manager.get_user_language(str(interaction.user.id))
             except Exception:
                 lang = "en"
-            await self.send_error_embed(interaction, get_message("error.generic", lang), lang)
+            await send_error(interaction, get_message("error.generic", lang), lang)
 
     @app_commands.command(name="settheme", description="Ubah tema UI bot (hanya admin)")
     @app_commands.describe(tema="Tema UI (colorful, dark, minimal)")
@@ -299,11 +242,9 @@ class SettingsCog(commands.Cog):
             # Sanitize input
             tema = sanitize_input(tema)
 
-            # Validate theme
-            valid_themes = ["colorful", "dark", "minimal"]
-            if tema.lower() not in valid_themes:
+            if tema.lower() not in VALID_THEMES:
                 await interaction.response.send_message(
-                    get_message("error.invalid_theme", lang, themes=", ".join(valid_themes)), ephemeral=True
+                    get_message("error.invalid_theme", lang, themes=", ".join(VALID_THEMES)), ephemeral=True
                 )
                 return
 
@@ -314,34 +255,12 @@ class SettingsCog(commands.Cog):
             try:
                 # Update the theme in memory
                 setup_theme(tema_name)
-
-                # Update in config
-                config_manager.config["UI_THEME"] = tema_name
-                config_manager.save_config()
+                set_theme(tema_name)
 
                 # Show example embed with new theme
                 tema_obj = get_theme(tema_name)
 
-                example_embed = discord.Embed(
-                    title=f"{tema_obj.get_emoji('success')} {get_message('embed.success_title', lang)}",
-                    description=get_message("success.theme_changed", lang, theme=tema_name.capitalize()),
-                    color=tema_obj.get_color("primary"),
-                    timestamp=datetime.datetime.now(),
-                )
-
-                example_embed.add_field(
-                    name=f"🎮 {get_message('field.example', lang)}",
-                    value=f"> {tema_obj.get_store_emoji('Steam')} **{get_message('field.store', lang)}**: Steam\n> {tema_obj.get_emoji('price')} **{get_message('field.price', lang)}**: 75% off\n> {tema_obj.get_emoji('duration')} **{get_message('field.duration', lang)}**: 3 days",
-                    inline=False,
-                )
-
-                example_embed.add_field(
-                    name=f"🎨 {get_message('embed.settings_title', lang)}",
-                    value=f"Emoji: {tema_obj.get_emoji('free')} {tema_obj.get_emoji('discount_high')} {tema_obj.get_emoji('discount_medium')}\nFooter: {tema_obj.get_footer_text()}",
-                    inline=False,
-                )
-
-                example_embed.set_footer(text=tema_obj.get_footer_text())
+                example_embed = theme_preview_embed(tema_obj, lang)
 
                 await interaction.followup.send(embed=example_embed, ephemeral=True)
                 logger.info(f"✅ Tema diubah ke {tema_name}")
@@ -389,18 +308,7 @@ class SettingsCog(commands.Cog):
                         config_manager.config.get("MIN_DISCOUNT")
                     )
 
-                # Generate summary of changes (credentials are never echoed back)
-                changes = []
-                for key in set(list(old_config.keys()) + list(config_manager.config.keys())):
-                    if key not in old_config:
-                        changes.append(f"➕ Added: `{key}` = {format_config_value(key, config_manager.config[key])}")
-                    elif key not in config_manager.config:
-                        changes.append(f"➖ Removed: `{key}`")
-                    elif old_config[key] != config_manager.config[key]:
-                        changes.append(
-                            f"🔄 Changed: `{key}` from {format_config_value(key, old_config[key])} "
-                            f"to {format_config_value(key, config_manager.config[key])}"
-                        )
+                changes = describe_config_changes(old_config, config_manager.config)
 
                 if changes:
                     summary = "\n".join(changes)

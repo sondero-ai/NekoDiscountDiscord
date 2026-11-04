@@ -10,6 +10,7 @@ import pytest
 from tests.support import FakeBot, FakeChannel, FakeUser, make_deal
 
 notification_module = importlib.import_module("src.services.notification_service")
+notification_scheduler_module = importlib.import_module("src.services.notification_scheduler")
 wishlist_module = importlib.import_module("src.services.wishlist")
 config_module = importlib.import_module("src.utils.config_manager")
 deal_module = importlib.import_module("src.models.deal")
@@ -554,23 +555,23 @@ class TestServiceLifecycle:
         async def fake_loop():
             calls.append("loop")
 
-        monkeypatch.setattr(notification_module, "_notification_check_loop", fake_loop)
+        monkeypatch.setattr(notification_scheduler_module, "_notification_check_loop", fake_loop)
 
-        task = await notification_module.start_notification_service(FakeBot())
+        task = await notification_scheduler_module.start_notification_service(FakeBot())
         await asyncio.sleep(0)
 
-        assert notification_module.notification_service is not None
+        assert notification_scheduler_module.notification_service is not None
         assert calls == ["loop"]
         assert task.done()
 
-        notification_module.stop_notification_service(task)
+        notification_scheduler_module.stop_notification_service(task)
         assert task.cancelled() or task.done()
 
     def test_stop_service_accepts_none(self):
-        notification_module.stop_notification_service(None)
+        notification_scheduler_module.stop_notification_service(None)
 
     async def test_check_loop_runs_checks_then_exits_on_cancel(self, service, monkeypatch):
-        notification_module.notification_service = service
+        notification_scheduler_module.notification_service = service
         checks = []
 
         async def record(name):
@@ -583,15 +584,15 @@ class TestServiceLifecycle:
         async def fake_sleep(seconds):
             raise asyncio.CancelledError
 
-        monkeypatch.setattr(notification_module.asyncio, "sleep", fake_sleep)
+        monkeypatch.setattr(notification_scheduler_module.asyncio, "sleep", fake_sleep)
 
         with pytest.raises(asyncio.CancelledError):
-            await notification_module._notification_check_loop()
+            await notification_scheduler_module._notification_check_loop()
 
         assert checks == ["free", "wishlist", "atl"]
 
     async def test_check_loop_swallows_errors_then_cancels(self, service, monkeypatch):
-        notification_module.notification_service = service
+        notification_scheduler_module.notification_service = service
 
         async def boom():
             raise RuntimeError("check failed")
@@ -601,21 +602,21 @@ class TestServiceLifecycle:
         async def fake_sleep(seconds):
             raise asyncio.CancelledError
 
-        monkeypatch.setattr(notification_module.asyncio, "sleep", fake_sleep)
+        monkeypatch.setattr(notification_scheduler_module.asyncio, "sleep", fake_sleep)
 
         with pytest.raises(asyncio.CancelledError):
-            await notification_module._notification_check_loop()
+            await notification_scheduler_module._notification_check_loop()
 
     async def test_check_loop_without_service(self, monkeypatch):
-        notification_module.notification_service = None
+        notification_scheduler_module.notification_service = None
 
         async def fake_sleep(seconds):
             raise asyncio.CancelledError
 
-        monkeypatch.setattr(notification_module.asyncio, "sleep", fake_sleep)
+        monkeypatch.setattr(notification_scheduler_module.asyncio, "sleep", fake_sleep)
 
         with pytest.raises(asyncio.CancelledError):
-            await notification_module._notification_check_loop()
+            await notification_scheduler_module._notification_check_loop()
 
 
 def _response():

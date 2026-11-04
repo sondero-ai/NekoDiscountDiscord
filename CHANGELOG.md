@@ -12,20 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `src/api/{steam,epic,gog}_client.py`. The duplicated implementations in
   `src/services/fetch_deals.py` are gone; orchestration moved to
   `src/services/deal_pipeline.py` and the free/genre/search/discount predicates to
-  `src/services/deal_filters.py`. `fetch_deals.py` stays as a compatibility shim for
-  one release.
+  `src/services/deal_filters.py`. The old import paths are gone, not aliased.
 - **Golden store baseline**: `tests/test_store_golden.py` replays recorded Steam, Epic
   and GOG payloads for `us` and `id` through the whole pipeline and compares the output
   byte-for-byte against `tests/fixtures/expected_deals.json`. Regenerate with
   `python tools/update_store_golden.py`, verify with `--check`.
-
-### Changed
 - **Cache is SQLite, not Excel**: `src/services/cache.py` replaces the pandas workbook
   with a `CacheBackend`/`SqliteCacheBackend` pair (one row per key with its own TTL,
   hit/miss counters, `aget`/`aset` wrappers, quarantine-and-rebuild on a corrupt file).
   `/cek` and friends no longer pay a full workbook load on every cache hit.
-  `src/utils/excel_cache.py` stays as a deprecated shim for one release, and `pandas` /
-  `openpyxl` moved to the `dev` extra - they are no longer imported at runtime.
+  `src/utils/excel_cache.py` is deleted and `pandas` / `openpyxl` moved to the `dev`
+  extra - they are no longer imported at runtime.
 - **Feedback CSV export** uses the standard library `csv` module instead of a pandas
   DataFrame.
 - **Failures are no longer silent**: store clients raise `StoreError` /
@@ -51,6 +48,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Operational note: if a file exists in both places the `NEKO_DATA_DIR` copy wins and
   the journal logs `kept the data copy`.
 
+- **Names and file sizes (R5)**: `src/cogs/test_scheduler.py` became
+  `scheduler_commands.py` (`/test_scheduler` unchanged), `help_command.py` keeps only the
+  command wiring with the copy in `src/content/help.py`, and
+  `notification_service.py` split into `notification_scheduler.py` (start/stop/loop),
+  `notification_sender.py` (per-channel send) and `notification_formatter.py` (embeds).
+  Discord-facing helpers moved to `src/ui/` (autocomplete, wishlist views, theme
+  preview, error embed) and preference validation/persistence to
+  `src/services/user_preferences.py`. No module in `src/` exceeds 350 lines.
+- **One `format_price_by_region`**: the duplicate price formatter is gone; only
+  `BaseAPIClient` formats prices.
+
 ### Security
 - **The bot token can no longer be written to disk**: `config.json` is no longer
   seeded with `DISCORD_TOKEN`, a leftover value is stripped on load, and every
@@ -70,6 +78,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/remove_my_data` command.
 
 ### Fixed
+- The free-game notification no longer uses a hardcoded 80% discount threshold; it reads
+  the operator setting (`MIN_DISCOUNT`) like every other command.
 - `/reload_config` actually reloads: the loaders' return values are assigned back
   instead of being discarded.
 - `/setdiscount` now drives the minimum discount used by `/cek`, `/toko` and the

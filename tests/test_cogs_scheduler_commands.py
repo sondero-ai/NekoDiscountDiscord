@@ -1,4 +1,4 @@
-"""Tests for the manual scheduler test cog (``src/cogs/test_scheduler.py``)."""
+"""Tests for the manual scheduler trigger (``src/cogs/scheduler_commands.py``)."""
 
 import importlib
 from datetime import datetime, timedelta
@@ -7,7 +7,7 @@ import pytest
 
 from tests.support import FakeBot, FakeInteraction, call_command, make_deal
 
-scheduler_test_module = importlib.import_module("src.cogs.test_scheduler")
+scheduler_test_module = importlib.import_module("src.cogs.scheduler_commands")
 config_module = importlib.import_module("src.utils.config_manager")
 wishlist_module = importlib.import_module("src.services.wishlist")
 
@@ -50,10 +50,10 @@ def patch_fetch(monkeypatch, deals):
 class TestTestSchedulerCommand:
     async def test_requires_permission(self, monkeypatch):
         patch_permissions(monkeypatch, False)
-        cog = scheduler_test_module.TestSchedulerCog(FakeBot())
+        cog = scheduler_test_module.SchedulerCommandsCog(FakeBot())
         interaction = FakeInteraction()
 
-        await call_command(scheduler_test_module.TestSchedulerCog.test_scheduler, cog, interaction)
+        await call_command(scheduler_test_module.SchedulerCommandsCog.test_scheduler, cog, interaction)
 
         embed = interaction.response.messages[-1]["kwargs"]["embed"]
         assert embed.title == "❌ Izin Ditolak"
@@ -61,10 +61,10 @@ class TestTestSchedulerCommand:
     async def test_without_deals_reports_nothing_found(self, monkeypatch):
         patch_permissions(monkeypatch, True)
         patch_fetch(monkeypatch, [])
-        cog = scheduler_test_module.TestSchedulerCog(FakeBot())
+        cog = scheduler_test_module.SchedulerCommandsCog(FakeBot())
         interaction = FakeInteraction()
 
-        await call_command(scheduler_test_module.TestSchedulerCog.test_scheduler, cog, interaction)
+        await call_command(scheduler_test_module.SchedulerCommandsCog.test_scheduler, cog, interaction)
 
         assert "Tidak ada promo" in sent_text(interaction)
 
@@ -83,10 +83,10 @@ class TestTestSchedulerCommand:
             {"title": "Hades"},
             {"title": "Missing Game", "thumbnail": "https://example.invalid/cover.png"},
         ]
-        cog = scheduler_test_module.TestSchedulerCog(FakeBot())
+        cog = scheduler_test_module.SchedulerCommandsCog(FakeBot())
         interaction = FakeInteraction()
 
-        await call_command(scheduler_test_module.TestSchedulerCog.test_scheduler, cog, interaction)
+        await call_command(scheduler_test_module.SchedulerCommandsCog.test_scheduler, cog, interaction)
 
         contents = sent_text(interaction)
         assert "Contoh embed game gratis" in contents
@@ -98,10 +98,10 @@ class TestTestSchedulerCommand:
         patch_permissions(monkeypatch, True)
         patch_fetch(monkeypatch, [discount_deal(title="Hades")])
         wishlist_module.wishlist_manager.wishlists["1"] = []
-        cog = scheduler_test_module.TestSchedulerCog(FakeBot())
+        cog = scheduler_test_module.SchedulerCommandsCog(FakeBot())
         interaction = FakeInteraction()
 
-        await call_command(scheduler_test_module.TestSchedulerCog.test_scheduler, cog, interaction)
+        await call_command(scheduler_test_module.SchedulerCommandsCog.test_scheduler, cog, interaction)
 
         assert "tidak memiliki wishlist" in sent_text(interaction)
 
@@ -110,10 +110,10 @@ class TestTestSchedulerCommand:
         deals = [discount_deal(title=f"Game {index}", discount_percent=90 - index) for index in range(12)]
         patch_fetch(monkeypatch, deals)
         wishlist_module.wishlist_manager.wishlists["1"] = []
-        cog = scheduler_test_module.TestSchedulerCog(FakeBot())
+        cog = scheduler_test_module.SchedulerCommandsCog(FakeBot())
         interaction = FakeInteraction()
 
-        await call_command(scheduler_test_module.TestSchedulerCog.test_scheduler, cog, interaction)
+        await call_command(scheduler_test_module.SchedulerCommandsCog.test_scheduler, cog, interaction)
 
         views = [
             message["kwargs"].get("view") for message in interaction.followup.messages if "view" in message["kwargs"]
@@ -127,10 +127,10 @@ class TestTestSchedulerCommand:
             raise RuntimeError("network down")
 
         monkeypatch.setattr(scheduler_test_module, "fetch_deals", boom)
-        cog = scheduler_test_module.TestSchedulerCog(FakeBot())
+        cog = scheduler_test_module.SchedulerCommandsCog(FakeBot())
         interaction = FakeInteraction()
 
-        await call_command(scheduler_test_module.TestSchedulerCog.test_scheduler, cog, interaction)
+        await call_command(scheduler_test_module.SchedulerCommandsCog.test_scheduler, cog, interaction)
 
         assert "Test gagal" in sent_text(interaction)
 
@@ -141,7 +141,7 @@ def test_setup_registers_cog():
     bot = FakeBot()
     asyncio.run(scheduler_test_module.setup(bot))
 
-    assert isinstance(bot.added_cogs[0], scheduler_test_module.TestSchedulerCog)
+    assert isinstance(bot.added_cogs[0], scheduler_test_module.SchedulerCommandsCog)
 
 
 @pytest.mark.parametrize("theme_name", ["colorful", "dark"])

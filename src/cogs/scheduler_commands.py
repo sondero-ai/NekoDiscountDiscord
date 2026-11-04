@@ -4,7 +4,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from src.services.fetch_deals import fetch_deals
+from src.services.deal_pipeline import fetch_deals
 from src.services.wishlist import wishlist_manager
 from src.ui.pagination import PaginationView
 from src.utils.config_manager import config_manager
@@ -13,8 +13,13 @@ from src.utils.security import check_permissions, send_permission_error
 from src.utils.theme_manager import get_theme
 
 
-class TestSchedulerCog(commands.Cog):
-    """Cog exposing the scheduler test command."""
+class SchedulerCommandsCog(commands.Cog):
+    """Manual trigger for the daily promo push.
+
+    The module used to be called ``test_scheduler`` and the class ``TestSchedulerCog``,
+    which read like pytest code in a production tree; the command name ``/test_scheduler``
+    is unchanged.
+    """
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
@@ -262,5 +267,5 @@ class TestSchedulerCog(commands.Cog):
 
 
 async def setup(bot: commands.Bot) -> None:
-    """Load the TestSchedulerCog into the bot."""
-    await bot.add_cog(TestSchedulerCog(bot))
+    """Load the scheduler command cog into the bot."""
+    await bot.add_cog(SchedulerCommandsCog(bot))

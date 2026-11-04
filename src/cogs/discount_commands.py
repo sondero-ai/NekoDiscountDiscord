@@ -7,7 +7,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from src.constants.colors import EmbedColors
-from src.services.fetch_deals import fetch_deals, sanitize_cache_key
+from src.services.deal_pipeline import fetch_deals, sanitize_cache_key
 from src.ui.pagination import PaginationView
 from src.utils.config_manager import config_manager
 from src.utils.logger import logger

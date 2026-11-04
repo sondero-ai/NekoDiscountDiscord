@@ -1,12 +1,13 @@
 """Deal pipeline: query every selected store, then filter, enrich and sort.
 
 This module only orchestrates. Parsing lives in ``src.api.*_client``, predicates in
-``src.services.deal_filters`` and caching in ``src.utils.excel_cache``.
+``src.services.deal_filters`` and caching in ``src.services.cache``.
 """
 
 import logging
 import re
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from src.api.epic_client import EpicClient
 from src.api.errors import StoreError
@@ -230,3 +231,18 @@ async def fetch_deals(
     except Exception as exc:  # boundary of the pipeline: never raise into a command
         log_event(logger, "deals_fetch_failed", level=logging.ERROR, error=type(exc).__name__, detail=str(exc))
         return []
+
+
+async def fetch_steam_deals(region: str = "us", endpoint: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+    """Fetch deals from Steam only (thin wrapper kept for tools and tests)."""
+    return await SteamClient().fetch_deals(region=region, limit=limit, endpoint=endpoint)
+
+
+async def fetch_epic_deals(region: str = "us", limit: int = 20) -> list[dict[str, Any]]:
+    """Fetch deals from the Epic store only."""
+    return await EpicClient().fetch_deals(region=region, limit=limit)
+
+
+async def fetch_gog_deals(region: str = "us", limit: int = 20) -> list[dict[str, Any]]:
+    """Fetch deals from GOG only."""
+    return await GogClient().fetch_deals(region=region, limit=limit)

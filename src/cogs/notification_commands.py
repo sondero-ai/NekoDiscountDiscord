@@ -4,7 +4,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from src.services.notification_service import start_notification_service, stop_notification_service
+from src.services.notification_scheduler import start_notification_service, stop_notification_service
 from src.utils.embed_styles import EMOJIS, error_embed, success_embed, warning_embed
 from src.utils.logger import logger
 
@@ -19,7 +19,7 @@ NOTIFICATION_TYPES = {
 # Function to get notification service
 def get_notification_service():
     """Get the initialized notification service instance"""
-    from src.services.notification_service import notification_service
+    from src.services.notification_scheduler import notification_service
 
     return notification_service
 

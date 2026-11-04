@@ -1,17 +1,15 @@
-import asyncio
 import datetime
 from collections.abc import Sequence
 from typing import Any
 
-import discord
-
-from src.constants.colors import EmbedColors
-from src.constants.defaults import DEFAULTS
-from src.constants.emojis import Emojis
-from src.locales import get_message
 from src.models.deal import Deal
-from src.services.fetch_deals import fetch_deals
+from src.services.deal_pipeline import fetch_deals
 from src.services.fetch_free_games import fetch_free_games
+from src.services.notification_sender import (
+    send_all_time_low,
+    send_free_games,
+    send_wishlist_discount,
+)
 from src.services.price_history import get_price_history, is_all_time_low
 from src.utils.config_manager import config_manager
 from src.utils.logger import logger
@@ -252,7 +250,9 @@ class NotificationService:
 
             for region in regions:
                 # Get discounted games
-                deals = await fetch_deals(region, discount_filter=80, limit=50)  # Focus on high discounts
+                deals = await fetch_deals(
+                    region, discount_filter=config_manager.get_min_discount(), limit=50
+                )  # the operator's threshold, not a hardcoded one
 
                 for deal in deals:
                     game_id = f"{deal.get('title', '')}-{deal.get('store', '')}"
@@ -285,259 +285,19 @@ class NotificationService:
         except Exception as e:
             logger.error(f"❌ Error checking all-time low prices: {e}")
 
-    async def send_free_games_notification(self, user_id: str, free_games: Sequence[dict[str, Any] | Deal]):
-        """
-        Send notification about new free games
+    async def send_free_games_notification(self, user_id: str, free_games: Sequence[dict[str, Any] | Deal]) -> None:
+        """Delegate to :func:`src.services.notification_sender.send_free_games`."""
+        await send_free_games(self.bot, self.subscribed_users, user_id, free_games)
 
-        Args:
-            user_id: User ID as string
-            free_games: List of free game data (dict or Deal objects)
-        """
-        try:
-            channel_id = self.subscribed_users.get(user_id, {}).get("channel_id")
-            if not channel_id:
-                return
-
-            channel = self.bot.get_channel(channel_id)
-            if not channel:
-                logger.warning(f"⚠️ Could not find channel {channel_id} for notifications")
-                return
-
-            # Get user's language preference
-            lang = config_manager.get_user_preference(user_id, "language", DEFAULTS.LANGUAGE)
-
-            # Create embed using locales
-            embed = discord.Embed(
-                title=f"{Emojis.FREE} {get_message('embed.free_games_title', lang)}",
-                description=get_message("embed.free_games_desc", lang, count=len(free_games)),
-                color=discord.Color.from_rgb(*EmbedColors.SUCCESS),
-                timestamp=datetime.datetime.now(),
-            )
-
-            # Add games to embed
-            for game in free_games[:10]:  # Limit to 10 games
-                # Handle both dict and Deal objects
-                if isinstance(game, Deal):
-                    game_title = game.title
-                    game_store = game.store
-                    duration = game.duration or get_message("misc.limited_time", lang)
-                    original_price = game.price if not game.is_free else None
-                    _ = game.thumbnail  # thumbnail available but not used in embed
-                else:
-                    game_title = game.get("title", get_message("misc.unknown", lang))
-                    game_store = game.get("store", get_message("misc.unknown", lang))
-                    duration = game.get("duration", get_message("misc.limited_time", lang))
-                    original_price = game.get("original_price")
-                    _ = game.get("thumbnail")  # thumbnail available but not used in embed
-
-                value = f"> {Emojis.STORE} **{get_message('field.store', lang)}**: {game_store}\n"
-                value += f"> {Emojis.DURATION} **{get_message('field.duration', lang)}**: {duration}\n"
-
-                if original_price:
-                    value += f"> {Emojis.PRICE} **{get_message('field.original_price', lang)}**: {original_price}\n"
-
-                embed.add_field(name=f"__**{game_title}**__", value=value, inline=False)
-
-            # Add footer using locales
-            embed.set_footer(text=get_message("footer.notification_free", lang))
-
-            # Set thumbnail if available
-            first_game = free_games[0] if free_games else None
-            if first_game:
-                thumb = first_game.thumbnail if isinstance(first_game, Deal) else first_game.get("thumbnail")
-                if thumb:
-                    embed.set_thumbnail(url=thumb)
-
-            # Send embed
-            try:
-                await channel.send(f"<@{user_id}>", embed=embed)
-                logger.info(f"✅ Sent free games notification to user {user_id}")
-            except Exception as e:
-                logger.error(f"❌ Failed to send free games notification to user {user_id}: {e}")
-
-        except Exception as e:
-            logger.error(f"❌ Error sending free games notification: {e}")
-
-    async def send_wishlist_discount_notification(self, user_id: str, deal: dict[str, Any] | Deal):
-        """
-        Send notification about discount on wishlist item
-
-        Args:
-            user_id: User ID as string
-            deal: Game deal data (dict or Deal object)
-
-        Returns:
-            bool: True if notification was sent successfully
-        """
-        try:
-            # Get user data
-            if user_id not in self.subscribed_users:
-                logger.warning(f"⚠️ Cannot send wishlist notification: User {user_id} not found in subscribed users")
-                return False
-
-            user_data = self.subscribed_users[user_id]
-            channel_id = user_data.get("channel_id")
-
-            if not channel_id:
-                logger.warning(f"⚠️ Cannot send wishlist notification: No channel ID for user {user_id}")
-                return False
-
-            # Get channel
-            channel = self.bot.get_channel(int(channel_id))
-            if not channel:
-                logger.warning(f"⚠️ Cannot send wishlist notification: Channel {channel_id} not found")
-                return False
-
-            # Get user's language preference
-            lang = config_manager.get_user_preference(user_id, "language", DEFAULTS.LANGUAGE)
-
-            # Handle both dict and Deal objects
-            if isinstance(deal, Deal):
-                game_title = deal.title
-                game_thumbnail = deal.thumbnail
-                game_store = deal.store
-                game_price = deal.price
-                _ = deal.discount_percent  # available for future use
-                genres = deal.genres
-            else:
-                game_title = deal.get("title", get_message("misc.unknown", lang))
-                game_thumbnail = deal.get("thumbnail", "")
-                game_store = deal.get("store", get_message("misc.unknown", lang))
-                game_price = deal.get("price", get_message("misc.unknown", lang))
-                _ = deal.get("discount_percent", 0)  # available for future use
-                genres = deal.get("genres", get_message("misc.unknown", lang))
-
-            # Create embed using locales
-            embed = discord.Embed(
-                title=f"{Emojis.PRICE} {get_message('embed.wishlist_discount_title', lang)}",
-                description=get_message("embed.wishlist_discount_desc", lang),
-                color=discord.Color.from_rgb(*EmbedColors.SUCCESS),
-                timestamp=datetime.datetime.now(),
-            )
-
-            # Create field value
-            value = ""
-            value += f"> {Emojis.PRICE} **{get_message('field.price', lang)}**: {game_price}\n"
-            value += f"> {Emojis.STORE} **{get_message('field.store', lang)}**: {game_store}\n"
-
-            if genres:
-                value += f"> 🏷️ **{get_message('field.genre', lang)}**: {genres}\n"
-
-            embed.add_field(name=f"__**{game_title}**__", value=value, inline=False)
-
-            # Add footer using locales
-            embed.set_footer(text=get_message("footer.notification_wishlist", lang))
-
-            # Set thumbnail if available
-            if game_thumbnail:
-                embed.set_thumbnail(url=game_thumbnail)
-
-            # Send embed
-            try:
-                await channel.send(f"<@{user_id}>", embed=embed)
-                logger.info(f"✅ Sent wishlist discount notification to user {user_id} for {game_title}")
-                return True
-            except discord.Forbidden:
-                logger.error(f"❌ Missing permissions to send wishlist notification to channel {channel_id}")
-                return False
-            except discord.HTTPException as http_error:
-                logger.error(f"❌ Failed to send wishlist notification due to HTTP error: {http_error}")
-                return False
-            except Exception as e:
-                logger.error(f"❌ Failed to send wishlist notification to user {user_id}: {e}")
-                return False
-
-        except Exception as e:
-            logger.error(f"❌ Error preparing wishlist discount notification: {e}")
-            import traceback
-
-            logger.error(f"❌ Traceback: {traceback.format_exc()}")
-            return False
+    async def send_wishlist_discount_notification(self, user_id: str, deal: dict[str, Any] | Deal) -> bool:
+        """Delegate to :func:`src.services.notification_sender.send_wishlist_discount`."""
+        return await send_wishlist_discount(self.bot, self.subscribed_users, user_id, deal)
 
     async def send_all_time_low_notification(
         self, user_id: str, deal: dict[str, Any] | Deal, price_history: list[dict[str, Any]]
-    ):
-        """
-        Send notification about all-time low price
-
-        Args:
-            user_id: User ID as string
-            deal: Game deal data (dict or Deal object)
-            price_history: Price history data
-        """
-        try:
-            channel_id = self.subscribed_users.get(user_id, {}).get("channel_id")
-            if not channel_id:
-                return
-
-            channel = self.bot.get_channel(channel_id)
-            if not channel:
-                logger.warning(f"⚠️ Could not find channel {channel_id} for notifications")
-                return
-
-            # Get user's language preference
-            lang = config_manager.get_user_preference(user_id, "language", DEFAULTS.LANGUAGE)
-
-            # Handle both dict and Deal objects
-            if isinstance(deal, Deal):
-                game_title = deal.title
-                game_store = deal.store
-                game_price = deal.price
-                duration = deal.duration
-                genres = deal.genres
-                thumbnail = deal.thumbnail
-            else:
-                game_title = deal.get("title", get_message("misc.unknown", lang))
-                game_store = deal.get("store", get_message("misc.unknown", lang))
-                game_price = deal.get("price", get_message("misc.unknown", lang))
-                duration = deal.get("duration", "")
-                genres = deal.get("genres", get_message("misc.unknown", lang))
-                thumbnail = deal.get("thumbnail", "")
-
-            # Create embed using locales
-            embed = discord.Embed(
-                title=f"{Emojis.DISCOUNT} {get_message('embed.all_time_low_title', lang)}",
-                description=get_message("embed.all_time_low_desc", lang),
-                color=discord.Color.from_rgb(*EmbedColors.ERROR),  # Red for urgency
-                timestamp=datetime.datetime.now(),
-            )
-
-            # Calculate previous lowest price
-            prev_lowest = None
-            for price_point in price_history:
-                if prev_lowest is None or price_point.get("price", float("inf")) < prev_lowest:
-                    prev_lowest = price_point.get("price", float("inf"))
-
-            value = f"> {Emojis.STORE} **{get_message('field.store', lang)}**: {game_store}\n"
-            value += f"> {Emojis.PRICE} **{get_message('field.current_price', lang)}**: {game_price}\n"
-
-            if prev_lowest is not None:
-                value += f"> 📉 **{get_message('field.previous_lowest', lang)}**: ${prev_lowest}\n"
-
-            if duration:
-                value += f"> {Emojis.DURATION} **{get_message('field.duration', lang)}**: {duration}\n"
-
-            if genres:
-                value += f"> 🏷️ **{get_message('field.genre', lang)}**: {genres}\n"
-
-            embed.add_field(name=f"__**{game_title}**__", value=value, inline=False)
-
-            # Add footer using locales
-            embed.set_footer(text=get_message("footer.notification_all_time_low", lang))
-
-            # Set thumbnail if available
-            if thumbnail:
-                embed.set_thumbnail(url=thumbnail)
-
-            # Send embed
-            try:
-                await channel.send(f"<@{user_id}>", embed=embed)
-                logger.info(f"✅ Sent all-time low notification to user {user_id} for {game_title}")
-            except Exception as e:
-                logger.error(f"❌ Failed to send all-time low notification to user {user_id}: {e}")
-
-        except Exception as e:
-            logger.error(f"❌ Error sending all-time low notification: {e}")
+    ) -> None:
+        """Delegate to :func:`src.services.notification_sender.send_all_time_low`."""
+        await send_all_time_low(self.bot, self.subscribed_users, user_id, deal, price_history)
 
     def _get_user_wishlist(self, user_id: str) -> list[dict[str, Any]]:
         """Get a user's wishlist with error handling"""
@@ -556,45 +316,3 @@ class NotificationService:
         """Check if a deal has a discount"""
         price_text = deal.get("price", "").lower()
         return any(["diskon" in price_text, "discount" in price_text, "%" in price_text, "off" in price_text])
-
-
-# Global notification service instance
-notification_service: NotificationService | None = None
-
-
-async def start_notification_service(bot: discord.Client) -> asyncio.Task[None]:
-    """Create the notification service and start its periodic check loop."""
-    global notification_service
-    notification_service = NotificationService(bot)
-    logger.info("✅ Notification service initialized")
-    return asyncio.create_task(_notification_check_loop())
-
-
-def stop_notification_service(task: asyncio.Task[None] | None) -> None:
-    """Cancel the periodic notification check loop."""
-    if task is not None:
-        task.cancel()
-
-
-async def _notification_check_loop() -> None:
-    """Run the notification checks on a fixed interval."""
-    try:
-        while True:
-            try:
-                if notification_service is not None:
-                    # Check for free games, wishlist discounts and all-time lows
-                    await notification_service.check_free_games()
-                    await notification_service.check_wishlist_discounts()
-                    await notification_service.check_all_time_low_prices()
-
-                # Wait before next check (use DEFAULTS for interval)
-                interval_hours = DEFAULTS.NOTIFICATION_CHECK_INTERVAL_HOURS
-                await asyncio.sleep(interval_hours * 60 * 60)
-            except asyncio.CancelledError:
-                raise
-            except Exception as e:
-                logger.error(f"❌ Error in notification check schedule: {e}")
-                await asyncio.sleep(30 * 60)  # Wait 30 minutes on error
-    except asyncio.CancelledError:
-        logger.info("⏹️ Notification check loop dihentikan")
-        raise
