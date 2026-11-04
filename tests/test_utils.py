@@ -4,13 +4,14 @@ import asyncio
 import contextlib
 import importlib
 import logging
-from datetime import timedelta
 
 import pytest
 
+from src.services.cache import SqliteCacheBackend
 from tests.support import FakeBot, FakeChannel, FakeInteraction, FakeUser
 
 excel_module = importlib.import_module("src.utils.excel_cache")
+
 security_module = importlib.import_module("src.utils.security")
 theme_module = importlib.import_module("src.utils.theme_manager")
 language_module = importlib.import_module("src.utils.language_manager")
@@ -66,91 +67,109 @@ def patch_webhook_session(monkeypatch, response):
     return session
 
 
-class TestExcelCache:
-    def test_missing_file_returns_none(self, tmp_path):
-        cache = excel_module.ExcelCache(str(tmp_path / "absent.xlsx"))
+class TestSqliteCacheBackend:
+    """TTL matrix for the cache that replaced the Excel workbook."""
 
-        assert cache.get_data("sheet") is None
+    def test_missing_database_returns_none(self, tmp_path):
+        cache = SqliteCacheBackend(tmp_path / "absent.sqlite3")
 
-    def test_sanitize_key(self, tmp_path):
-        cache = excel_module.ExcelCache(str(tmp_path / "c.xlsx"))
-
-        assert cache._sanitize_key("a:b/c\\d?e*f[g]") == "a_b_c_d_e_f_g_"
+        assert cache.get("anything") is None
 
     def test_save_and_read_roundtrip(self, tmp_path):
-        cache = excel_module.ExcelCache(str(tmp_path / "c.xlsx"))
+        cache = SqliteCacheBackend(tmp_path / "c.sqlite3")
         rows = [
             {"title": "Hades", "price": "$5", "discount_percent": 75},
             {"title": "Celeste", "price": "$3", "discount_percent": 50},
         ]
 
-        cache.save_data("all:deals", rows)
+        cache.set("all:deals", rows)
 
-        stored = cache.get_data("all:deals")
+        stored = cache.get("all:deals")
         assert {row["title"] for row in stored} == {"Hades", "Celeste"}
         assert "timestamp" not in stored[0]
 
-    def test_multiple_keys_share_one_workbook(self, tmp_path):
-        cache = excel_module.ExcelCache(str(tmp_path / "c.xlsx"))
-        cache.save_data("deals", [{"title": "A"}])
-        cache.save_data("other", [{"title": "B"}])
+    def test_keys_are_independent(self, tmp_path):
+        cache = SqliteCacheBackend(tmp_path / "c.sqlite3")
+        cache.set("deals", [{"title": "A"}])
+        cache.set("other", [{"title": "B"}])
 
-        assert [row["title"] for row in cache.get_data("deals")] == ["A"]
-        assert [row["title"] for row in cache.get_data("other")] == ["B"]
+        assert [row["title"] for row in cache.get("deals")] == ["A"]
+        assert [row["title"] for row in cache.get("other")] == ["B"]
 
-    def test_rewriting_same_key_is_handled_without_raising(self, tmp_path):
-        # pandas removes the only visible sheet before re-adding it, so the
-        # update path falls back to writing a fresh file. The fallback must not
-        # raise, which is what this test pins down.
-        cache = excel_module.ExcelCache(str(tmp_path / "c.xlsx"))
-        cache.save_data("deals", [{"title": "First"}])
+    def test_rewriting_a_key_keeps_the_latest_value(self, tmp_path):
+        cache = SqliteCacheBackend(tmp_path / "c.sqlite3")
+        cache.set("deals", [{"title": "First"}])
 
-        cache.save_data("deals", [{"title": "Second"}])
+        cache.set("deals", [{"title": "Second"}])
 
-        assert (tmp_path / "c.xlsx").exists()
+        assert [row["title"] for row in cache.get("deals")] == ["Second"]
+        assert cache.entry_count() == 1
 
-    def test_expired_cache_returns_none(self, tmp_path):
-        cache = excel_module.ExcelCache(str(tmp_path / "c.xlsx"))
-        cache.cache_duration = timedelta(seconds=-1)
-        cache.save_data("sheet", [{"title": "Old"}])
+    def test_expired_entry_is_not_returned(self, tmp_path):
+        cache = SqliteCacheBackend(tmp_path / "c.sqlite3", ttl_seconds=0)
+        cache.set("sheet", [{"title": "Old"}])
 
-        assert cache.get_data("sheet") is None
+        assert cache.get("sheet") is None
 
-    def test_unknown_sheet_returns_none(self, tmp_path):
-        cache = excel_module.ExcelCache(str(tmp_path / "c.xlsx"))
-        cache.save_data("sheet", [{"title": "Old"}])
+    def test_expired_entry_is_deleted_on_read(self, tmp_path):
+        cache = SqliteCacheBackend(tmp_path / "c.sqlite3", ttl_seconds=0)
+        cache.set("sheet", [{"title": "Old"}])
 
-        assert cache.get_data("missing") is None
+        cache.get("sheet")
 
-    def test_save_with_empty_data_still_creates_file(self, tmp_path):
-        cache = excel_module.ExcelCache(str(tmp_path / "c.xlsx"))
+        assert cache.entry_count() == 0
 
-        cache.save_data("sheet", [])
+    def test_unknown_key_returns_none(self, tmp_path):
+        cache = SqliteCacheBackend(tmp_path / "c.sqlite3")
+        cache.set("sheet", [{"title": "Old"}])
 
-        assert (tmp_path / "c.xlsx").exists()
+        assert cache.get("missing") is None
 
-    def test_clear_all_removes_file(self, tmp_path):
-        cache = excel_module.ExcelCache(str(tmp_path / "c.xlsx"))
-        cache.save_data("sheet", [{"title": "Old"}])
+    def test_empty_list_round_trips(self, tmp_path):
+        cache = SqliteCacheBackend(tmp_path / "c.sqlite3")
 
-        cache.clear_all()
+        cache.set("sheet", [])
 
-        assert not (tmp_path / "c.xlsx").exists()
-        cache.clear_all()  # removing a missing file is a no-op
+        assert cache.get("sheet") == []
 
-    def test_clear_expired_removes_old_sheets(self, tmp_path):
-        cache = excel_module.ExcelCache(str(tmp_path / "c.xlsx"))
-        cache.save_data("fresh", [{"title": "Fresh"}])
-        cache.cache_duration = timedelta(seconds=-1)
+    def test_clear_all_empties_the_table(self, tmp_path):
+        cache = SqliteCacheBackend(tmp_path / "c.sqlite3")
+        cache.set("sheet", [{"title": "Old"}])
 
-        cache.clear_expired()
+        assert cache.clear_all() == 1
+        assert cache.get("sheet") is None
+        assert cache.clear_all() == 0  # clearing an empty cache is a no-op
 
-        assert cache.get_data("fresh") is None
+    def test_clear_expired_removes_only_stale_entries(self, tmp_path):
+        cache = SqliteCacheBackend(tmp_path / "c.sqlite3", ttl_seconds=60)
+        cache.set("fresh", [{"title": "Fresh"}])
+        cache.ttl_seconds = 0
+        cache.set("stale", [{"title": "Stale"}])
 
-    def test_clear_expired_without_file(self, tmp_path):
-        cache = excel_module.ExcelCache(str(tmp_path / "absent.xlsx"))
+        removed = cache.clear_expired()
 
-        cache.clear_expired()
+        assert removed == 1
+        assert cache.get("fresh") == [{"title": "Fresh"}]
+        assert cache.get("stale") is None
+
+
+class TestExcelCacheShim:
+    """The old class still works, but only forwards to the new backend."""
+
+    def test_shim_round_trips_data(self, tmp_path):
+        with pytest.warns(DeprecationWarning):
+            cache = excel_module.ExcelCache(str(tmp_path / "legacy.sqlite3"))
+
+        cache.save_data("deals", [{"title": "Hades"}])
+
+        assert [row["title"] for row in cache.get_data("deals")] == ["Hades"]
+
+    def test_shim_keeps_cache_file_attribute(self, tmp_path):
+        with pytest.warns(DeprecationWarning):
+            cache = excel_module.ExcelCache(str(tmp_path / "legacy.sqlite3"))
+
+        assert cache.cache_file == str(tmp_path / "legacy.sqlite3")
+        assert cache.clear_all() == 0
 
 
 class TestSecurity:

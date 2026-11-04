@@ -20,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `python tools/update_store_golden.py`, verify with `--check`.
 
 ### Changed
+- **Cache is SQLite, not Excel**: `src/services/cache.py` replaces the pandas workbook
+  with a `CacheBackend`/`SqliteCacheBackend` pair (one row per key with its own TTL,
+  hit/miss counters, `aget`/`aset` wrappers, quarantine-and-rebuild on a corrupt file).
+  `/cek` and friends no longer pay a full workbook load on every cache hit.
+  `src/utils/excel_cache.py` stays as a deprecated shim for one release, and `pandas` /
+  `openpyxl` moved to the `dev` extra - they are no longer imported at runtime.
+- **Feedback CSV export** uses the standard library `csv` module instead of a pandas
+  DataFrame.
 - **Failures are no longer silent**: store clients raise `StoreError` /
   `StoreRateLimited` / `StoreSchemaChanged` instead of returning an empty list, the
   pipeline logs `<store>_fetch_failed` with the error class and HTTP status and still

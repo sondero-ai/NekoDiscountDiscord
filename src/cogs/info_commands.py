@@ -1,14 +1,13 @@
-import asyncio
 import datetime
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
+from src.services.cache import deal_cache
 from src.services.leaderboard import leaderboard_manager
 from src.utils.config_manager import config_manager
 from src.utils.embed_styles import DISCORD_BLURPLE, DIVIDER, EMOJIS, error_embed
-from src.utils.excel_cache import excel_cache
 from src.utils.logger import logger
 from src.utils.security import PRIVACY_NOTICE, sanitize_input
 
@@ -157,13 +156,13 @@ class InfoCog(commands.Cog):
             ]
 
             # Get existing feedback data from cache
-            existing_feedback = await asyncio.to_thread(excel_cache.get_data, "feedback") or []
+            existing_feedback = await deal_cache.aget("feedback") or []
 
             # Add new feedback to existing data
             all_feedback = existing_feedback + feedback_data
 
             # Store in cache with key 'feedback'
-            await asyncio.to_thread(excel_cache.save_data, "feedback", all_feedback)
+            await deal_cache.aset("feedback", all_feedback)
             logger.info(f"{EMOJIS['SUCCESS']} Feedback saved to cache with key 'feedback'")
 
             # Get admin channel ID (if configured)

@@ -12,7 +12,7 @@ src/services/            business logic: deal pipeline, scheduling, notification
 src/api/                 store clients (Steam, Epic, GOG) + shared HTTP base
 src/models/              Deal / WishlistItem dataclasses
 src/ui/                  embed pagination views
-src/utils/               config, logging, rate limiting, caching, locales
+src/utils/               config, logging, rate limiting, legacy cache shim, locales
 src/config/              runtime path resolution (NEKO_DATA_DIR, legacy migration)
 src/constants/           API endpoints, colors, emojis, defaults
 src/locales/             en / id message catalogues
@@ -40,12 +40,21 @@ deprecated shim from before the split — new code imports from `deal_pipeline`,
 deal_pipeline.fetch_deals()
   -> SteamClient/EpicClient/GogClient.fetch_deals()   HTTP + parsing
   -> deal_filters.apply_genre_filter / is_free_deal   pure predicates
-  -> excel_cache                                       cache read/write
+  -> src/services/cache.py                             sqlite cache read/write
 ```
 
 `tests/test_store_golden.py` replays recorded API payloads through this whole
 path and compares byte-for-byte against `tests/fixtures/expected_deals.json`.
 Regenerate with `python tools/update_store_golden.py`, verify with `--check`.
+
+## Cache
+
+Deals are cached in `data/deals_cache.sqlite3` (`src/services/cache.py`): one row per
+cache key holding a JSON payload, `created_at` and its own `ttl_seconds`. Expiry is a
+row delete, not a workbook rewrite, and the healthcheck reports the hit/miss counters.
+A database that fails `PRAGMA quick_check` is moved aside as
+`<file>.corrupt-<timestamp>` and rebuilt, because a damaged cache should cost a
+re-scan, not a crash.
 
 ## Health surface
 

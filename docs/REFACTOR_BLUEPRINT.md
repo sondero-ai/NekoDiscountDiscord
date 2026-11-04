@@ -299,6 +299,17 @@ scheduler first, cogs in a second commit; behaviour-preserving rewrites only.
 
 ### R4 — Cache backend
 
+**Status:** done. `src/services/cache.py` defines `CacheBackend` and
+`SqliteCacheBackend` (`key, payload, created_at, ttl_seconds`, one row per key) with
+sync methods plus `aget`/`aset`/`aclear_expired`/`aclear_all` wrappers and hit/miss
+counters. A corrupt or truncated file is quarantined as `<file>.corrupt-<timestamp>` and
+rebuilt (`cache_recovered`), and the healthcheck reports `entries/hits/misses` from the
+same counters. `ExcelCache` is a deprecated shim; every call site uses `deal_cache`.
+`pandas` and `openpyxl` moved to the `dev` extra - `python -c "import src.bot"` with both
+blocked from `sys.meta_path` imports cleanly, and the TTL matrix (fresh, boundary
+inside/outside, expired, missing, corrupt, truncated) lives in
+`tests/test_cache_backend.py`.
+
 **Why:** F7.
 
 **Changes**
@@ -385,7 +396,7 @@ cog             -> no blanket except; tree.on_error handles anything unexpected
 | 2 | R1 store adapters | done — golden output identical, 39 commands, suite green |
 | 3 | R2 data dir | done — bot runs from `/tmp`, state intact, suite green |
 | 4 | R3 logging/errors/healthcheck | done — healthcheck JSON valid, failing store visible, suite green |
-| 5 | R4 cache backend | TTL matrix green, pandas not imported at runtime |
+| 5 | R4 cache backend | done — TTL matrix green, pandas not imported at runtime |
 | 6 | R5 renames | module sizes down, suite green |
 | 7 | Documentation | docs match the code as merged |
 

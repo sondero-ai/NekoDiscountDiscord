@@ -3,10 +3,10 @@ import datetime
 
 import discord
 
+from src.services.cache import deal_cache
 from src.services.fetch_deals import fetch_deals
 from src.utils.config_manager import config_manager
 from src.utils.discord_webhook import webhook_manager
-from src.utils.excel_cache import excel_cache
 from src.utils.logger import logger
 
 # Running background tasks keyed by name
@@ -33,9 +33,9 @@ async def daily_update_loop(bot: discord.Client) -> None:
     """Loop that runs the daily update at the scheduled time"""
     try:
         while True:
-            # Drop expired cache sheets once per cycle so the workbook cannot grow
+            # Drop expired cache entries once per cycle so the database cannot grow
             # forever (clear_expired was never called before).
-            await asyncio.to_thread(excel_cache.clear_expired)
+            await deal_cache.aclear_expired()
 
             # Get current time
             now = datetime.datetime.now()

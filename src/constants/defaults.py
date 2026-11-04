@@ -55,7 +55,7 @@ class DefaultConfig:
         MIN_DISCOUNT: Minimum discount percentage to show (50)
         CACHE_TTL_SECONDS: Cache time-to-live in seconds (3600)
         CACHE_CLEANUP_DAYS: Days before cache cleanup (7)
-        EXCEL_CACHE_FILE: Excel cache filename ("cache_data.xlsx")
+        CACHE_FILE: Deal cache database filename ("deals_cache.sqlite3")
         THEME: Default UI theme ("colorful")
         ITEMS_PER_PAGE: Items per pagination page (5)
         GLOBAL_REQUESTS_PER_MINUTE: Global rate limit (30)
@@ -91,7 +91,7 @@ class DefaultConfig:
     CACHE_CLEANUP_DAYS: int = 7
     """Days before old cache entries are cleaned up."""
 
-    EXCEL_CACHE_FILE: str = "cache_data.xlsx"
+    CACHE_FILE: str = "deals_cache.sqlite3"
     """Filename for Excel-based cache storage."""
 
     # UI settings

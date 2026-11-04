@@ -1,19 +1,19 @@
 """Regression tests for the P2 maintenance pass.
 
-Covers the free-game listing accuracy (Epic upcoming giveaways), the shared
-ExcelCache singleton, cache-expiry cleanup and rate-limiter bucket pruning.
+Covers the free-game listing accuracy (Epic upcoming giveaways), the shared deal cache,
+cache-expiry cleanup and rate-limiter bucket pruning.
 """
 
 import importlib
 import time
-from datetime import datetime, timedelta
 
-import openpyxl
 import pytest
 
-excel_module = importlib.import_module("src.utils.excel_cache")
+from src.services.cache import SqliteCacheBackend
+
 fetch_deals_module = importlib.import_module("src.services.fetch_deals")
 pipeline_module = importlib.import_module("src.services.deal_pipeline")
+cache_module = importlib.import_module("src.services.cache")
 rate_limiter_module = importlib.import_module("src.utils.rate_limiter")
 feedback_cog_module = importlib.import_module("src.cogs.feedback_commands")
 info_cog_module = importlib.import_module("src.cogs.info_commands")
@@ -97,36 +97,29 @@ class TestIsFreeDeal:
         assert fetch_deals_module.is_free_deal(deal) is expected
 
 
-class TestSharedExcelCache:
+class TestSharedCacheBackend:
     def test_every_module_uses_the_same_instance(self):
-        shared = excel_module.excel_cache
+        shared = cache_module.deal_cache
 
-        assert pipeline_module.excel_cache is shared
-        assert feedback_cog_module.excel_cache is shared
-        assert info_cog_module.excel_cache is shared
-        assert settings_cog_module.excel_cache is shared
+        assert pipeline_module.deal_cache is shared
+        assert feedback_cog_module.deal_cache is shared
+        assert info_cog_module.deal_cache is shared
+        assert settings_cog_module.deal_cache is shared
 
 
 class TestClearExpired:
-    def test_removes_only_stale_sheets(self, tmp_path):
-        cache = excel_module.ExcelCache(str(tmp_path / "cache.xlsx"))
-        cache.save_data("fresh", [{"title": "a"}])
-        cache.save_data("stale", [{"title": "b"}])
-
-        # Age the "stale" sheet beyond the cache duration
-        book = openpyxl.load_workbook(cache.cache_file)
-        sheet = book["stale"]
-        header = [cell.value for cell in sheet[1]]
-        sheet.cell(row=2, column=header.index("timestamp") + 1).value = datetime.now() - timedelta(days=1)
-        book.save(cache.cache_file)
-        book.close()
+    def test_removes_only_stale_entries(self, tmp_path):
+        cache = SqliteCacheBackend(tmp_path / "cache.sqlite3", ttl_seconds=60)
+        cache.set("fresh", [{"title": "a"}])
+        cache.ttl_seconds = 0
+        cache.set("stale", [{"title": "b"}])
 
         assert cache.clear_expired() == 1
-        assert cache.get_data("fresh") is not None
-        assert cache.get_data("stale") is None
+        assert cache.get("fresh") == [{"title": "a"}]
+        assert cache.get("stale") is None
 
-    def test_missing_file_is_a_noop(self, tmp_path):
-        cache = excel_module.ExcelCache(str(tmp_path / "absent.xlsx"))
+    def test_missing_database_is_a_noop(self, tmp_path):
+        cache = SqliteCacheBackend(tmp_path / "absent.sqlite3")
 
         assert cache.clear_expired() == 0
 

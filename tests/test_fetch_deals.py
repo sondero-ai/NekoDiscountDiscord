@@ -11,10 +11,11 @@ import pytest
 
 from src.api.errors import StoreError
 from src.api.steam_client import SteamClient
-from tests.support import sample_deals
+from tests.support import async_getter, async_setter, sample_deals
 
 fetch_deals_module = importlib.import_module("src.services.fetch_deals")
 pipeline_module = importlib.import_module("src.services.deal_pipeline")
+cache_module = importlib.import_module("src.services.cache")
 
 
 def store_client(store):
@@ -281,7 +282,7 @@ class TestFetchDeals:
         cached = [{"title": "Cached", "store": "Steam", "price": "$1"}]
         store = FakeStore(sample_deals(1))
         monkeypatch.setattr(pipeline_module, "SteamClient", lambda store=store: store)
-        monkeypatch.setattr(pipeline_module.excel_cache, "get_data", lambda key: cached)
+        monkeypatch.setattr(cache_module.deal_cache, "aget", async_getter(cached))
 
         deals = await pipeline_module.fetch_deals(cache_key="all_deals:us")
 
@@ -290,8 +291,8 @@ class TestFetchDeals:
 
     async def test_cache_key_is_sanitized_and_results_cached(self, monkeypatch):
         stored = {}
-        monkeypatch.setattr(pipeline_module.excel_cache, "get_data", lambda key: None)
-        monkeypatch.setattr(pipeline_module.excel_cache, "save_data", lambda key, data: stored.update({key: data}))
+        monkeypatch.setattr(cache_module.deal_cache, "aget", async_getter(None))
+        monkeypatch.setattr(cache_module.deal_cache, "aset", async_setter(stored))
         monkeypatch.setattr(pipeline_module, "SteamClient", lambda store=FakeStore(sample_deals(2, ("Steam",))): store)
         monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=FakeStore(): store)
         monkeypatch.setattr(pipeline_module, "GogClient", lambda store=FakeStore(): store)

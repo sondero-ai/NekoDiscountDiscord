@@ -22,7 +22,6 @@ import logging
 import os
 import sys
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 from src.api.errors import StoreError
@@ -65,20 +64,19 @@ def check_data_dir() -> dict[str, Any]:
 
 
 def check_cache() -> dict[str, Any]:
-    """A corrupt workbook silently hides every cached deal, so read it for real."""
-    import openpyxl
+    """A corrupt cache means every command re-scans the stores; check the file first."""
+    from src.services.cache import deal_cache
 
-    from src.utils.excel_cache import excel_cache as shared_cache
+    ok, detail = deal_cache.integrity_ok()
+    if not ok:
+        return _check("cache", False, f"{deal_cache.db_file} is unusable: {detail}")
 
-    path = Path(shared_cache.cache_file)
-    if not path.exists():
-        return _check("cache", True, f"{path} does not exist yet; it is created on first write")
-
-    try:
-        openpyxl.load_workbook(path, read_only=True).close()
-    except Exception as exc:  # noqa: BLE001 - any failure here means "cache unusable"
-        return _check("cache", False, f"{path} is unreadable: {type(exc).__name__}: {exc}")
-    return _check("cache", True, f"{path} readable")
+    stats = deal_cache.stats()
+    return _check(
+        "cache",
+        True,
+        f"{deal_cache.db_file} ok; entries={stats['entries']} hits={stats['hits']} misses={stats['misses']}",
+    )
 
 
 def check_heartbeat(max_age_seconds: int = DEFAULT_MAX_HEARTBEAT_AGE_SECONDS) -> dict[str, Any]:

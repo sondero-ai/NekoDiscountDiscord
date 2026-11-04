@@ -24,7 +24,7 @@ class ConfigManager:
             raise ValueError("No Discord token found in .env")
 
         # Use defaults from constants module for missing values
-        self.excel_cache_file = os.getenv("EXCEL_CACHE_FILE", str(data_file(DEFAULTS.EXCEL_CACHE_FILE)))
+        self.cache_file = os.getenv("DEAL_CACHE_FILE", str(data_file(DEFAULTS.CACHE_FILE)))
         self.scan_limit = int(os.getenv("SCAN_LIMIT", str(DEFAULTS.MAX_SCAN_LIMIT)))
         # Environment pins the value; config.json is the persisted fallback so that
         # /setdiscount survives a restart on hosts without MIN_DISCOUNT exported.
@@ -35,8 +35,8 @@ class ConfigManager:
             self.min_discount = self._coerce_min_discount(env_min_discount)
 
         # Log cache file location
-        if not os.path.exists(self.excel_cache_file):
-            logger.info(f"Excel cache file will be created at: {self.excel_cache_file}")
+        if not os.path.exists(self.cache_file):
+            logger.info(f"Deal cache database will be created at: {self.cache_file}")
 
     def _load_config(self):
         """Load configuration from config.json or create default if not exists

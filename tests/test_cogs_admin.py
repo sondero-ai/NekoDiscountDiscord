@@ -4,8 +4,18 @@ import importlib
 
 import pytest
 
-from tests.support import FakeBot, FakeChannel, FakeGuild, FakeInteraction, FakeUser, call_command
+from tests.support import (
+    FakeBot,
+    FakeChannel,
+    FakeGuild,
+    FakeInteraction,
+    FakeUser,
+    async_getter,
+    async_setter,
+    call_command,
+)
 
+cache_module = importlib.import_module("src.services.cache")
 settings_module = importlib.import_module("src.cogs.settings_commands")
 help_module = importlib.import_module("src.cogs.help_command")
 about_module = importlib.import_module("src.cogs.about")
@@ -478,7 +488,7 @@ class TestFeedbackCog:
     async def test_viewfeedback_without_data(self, monkeypatch):
         interaction = FakeInteraction(user=FakeUser(user_id=self.ADMIN_ID))
         cog = feedback_cog_module.FeedbackCommandsCog(FakeBot())
-        monkeypatch.setattr(feedback_cog_module.excel_cache, "get_data", lambda key: None)
+        monkeypatch.setattr(cache_module.deal_cache, "aget", async_getter(None))
 
         await call_command(feedback_cog_module.FeedbackCommandsCog.viewfeedback, cog, interaction)
 
@@ -497,7 +507,7 @@ class TestFeedbackCog:
             }
             for index in range(6)
         ]
-        monkeypatch.setattr(feedback_cog_module.excel_cache, "get_data", lambda key: entries)
+        monkeypatch.setattr(cache_module.deal_cache, "aget", async_getter(entries))
 
         await call_command(feedback_cog_module.FeedbackCommandsCog.viewfeedback, cog, interaction)
 
@@ -506,7 +516,7 @@ class TestFeedbackCog:
     async def test_exportfeedback_without_data(self, monkeypatch):
         interaction = FakeInteraction(user=FakeUser(user_id=self.ADMIN_ID))
         cog = feedback_cog_module.FeedbackCommandsCog(FakeBot())
-        monkeypatch.setattr(feedback_cog_module.excel_cache, "get_data", lambda key: None)
+        monkeypatch.setattr(cache_module.deal_cache, "aget", async_getter(None))
 
         await call_command(feedback_cog_module.FeedbackCommandsCog.exportfeedback, cog, interaction)
 
@@ -516,9 +526,9 @@ class TestFeedbackCog:
         interaction = FakeInteraction(user=FakeUser(user_id=self.ADMIN_ID))
         cog = feedback_cog_module.FeedbackCommandsCog(FakeBot())
         monkeypatch.setattr(
-            feedback_cog_module.excel_cache,
-            "get_data",
-            lambda key: [{"user_id": "1", "username": "u", "feedback": "hi"}],
+            cache_module.deal_cache,
+            "aget",
+            async_getter([{"user_id": "1", "username": "u", "feedback": "hi"}]),
         )
 
         await call_command(feedback_cog_module.FeedbackCommandsCog.exportfeedback, cog, interaction)
@@ -558,8 +568,8 @@ class TestInfoCog:
         interaction = FakeInteraction(guild=FakeGuild(), client=FakeBot(channels=[FakeChannel(channel_id=9)]))
         cog = info_module.InfoCog(FakeBot())
         stored = {}
-        monkeypatch.setattr(info_module.excel_cache, "get_data", lambda key: [])
-        monkeypatch.setattr(info_module.excel_cache, "save_data", lambda key, data: stored.update({key: data}))
+        monkeypatch.setattr(cache_module.deal_cache, "aget", async_getter([]))
+        monkeypatch.setattr(cache_module.deal_cache, "aset", async_setter(stored))
         config_module.config_manager.config["ADMIN_CHANNEL_ID"] = 9
 
         await call_command(info_module.InfoCog.feedback, cog, interaction, "Great bot!")

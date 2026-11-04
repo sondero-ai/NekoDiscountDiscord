@@ -46,7 +46,7 @@ def isolated_runtime_state(tmp_path, monkeypatch):
     feedback_module = _module("src.services.feedback")
     leaderboard_module = _module("src.services.leaderboard")
     price_history_module = _module("src.services.price_history")
-    fetch_deals_module = _module("src.services.deal_pipeline")
+    cache_module = _module("src.services.cache")
     webhook_module = _module("src.utils.discord_webhook")
 
     config_manager = config_manager_module.config_manager
@@ -76,8 +76,8 @@ def isolated_runtime_state(tmp_path, monkeypatch):
     monkeypatch.setattr(webhook_manager, "webhooks", {})
     monkeypatch.setattr(webhook_manager, "save_webhooks", lambda: None)
 
-    # There is a single shared ExcelCache instance for the whole app.
-    monkeypatch.setattr(fetch_deals_module.excel_cache, "cache_file", str(tmp_path / "deals_cache.xlsx"))
+    # There is a single shared cache via src.services.cache.deal_cache.
+    monkeypatch.setattr(cache_module.deal_cache, "db_file", str(tmp_path / "deals_cache.sqlite3"))
 
     # ``src.cogs.wishlist_commands`` used to build its own manager; redirect it too
     # so no test writes into the working tree.

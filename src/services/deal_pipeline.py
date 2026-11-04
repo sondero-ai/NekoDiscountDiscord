@@ -4,7 +4,6 @@ This module only orchestrates. Parsing lives in ``src.api.*_client``, predicates
 ``src.services.deal_filters`` and caching in ``src.utils.excel_cache``.
 """
 
-import asyncio
 import logging
 import re
 from collections.abc import Awaitable, Callable
@@ -16,8 +15,8 @@ from src.api.steam_client import SteamClient
 from src.constants.api_endpoints import DEFAULT_THUMBNAIL_URL
 from src.constants.colors import EmbedColors
 from src.constants.emojis import Emojis
+from src.services.cache import deal_cache
 from src.services.deal_filters import apply_genre_filter, get_discount_percentage
-from src.utils.excel_cache import excel_cache
 from src.utils.logger import log_event, logger
 
 
@@ -110,8 +109,8 @@ async def fetch_deals(
                 logger.info(f"Cache key sanitized from '{original_key}' to '{cache_key}'")
 
             # Check cache first
-            # pandas IO is blocking: keep it off the event loop
-            cached_data = await asyncio.to_thread(excel_cache.get_data, cache_key)
+            # sqlite IO is blocking: keep it off the event loop
+            cached_data = await deal_cache.aget(cache_key)
             if cached_data:
                 log_event(logger, "cache_hit", key=cache_key, deals=len(cached_data))
                 return cached_data
@@ -223,7 +222,7 @@ async def fetch_deals(
 
         # Cache the results
         if cache_key and all_deals:
-            await asyncio.to_thread(excel_cache.save_data, cache_key, all_deals)
+            await deal_cache.aset(cache_key, all_deals)
             log_event(logger, "cache_stored", key=cache_key, deals=len(all_deals))
 
         return all_deals

@@ -1,16 +1,29 @@
-import asyncio
+import csv
 import datetime
+import io
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
+from src.services.cache import deal_cache
 from src.ui.pagination import PaginationView
 from src.utils.config_manager import config_manager
-from src.utils.excel_cache import excel_cache
 from src.utils.logger import logger
 from src.utils.security import send_permission_error
 from src.utils.theme_manager import get_theme
+
+
+def _feedback_to_csv(feedback_list):
+    """Render feedback entries as CSV text (stdlib only)."""
+    columns = ["user_id", "username", "timestamp", "rating", "message"]
+    buffer = io.StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=columns, extrasaction="ignore")
+    writer.writeheader()
+    for entry in feedback_list:
+        writer.writerow({column: entry.get(column, "") for column in columns})
+    return buffer.getvalue()
+
 
 # Define the admin user ID
 ADMIN_USER_ID = "619038954154360853"
@@ -43,7 +56,7 @@ class FeedbackCommandsCog(commands.Cog):
                 return
 
             # Get feedback data from cache
-            feedback_list = await asyncio.to_thread(excel_cache.get_data, "feedback")
+            feedback_list = await deal_cache.aget("feedback")
 
             # Get UI theme
             current_theme = config_manager.config.get("UI_THEME", "colorful")
@@ -127,7 +140,7 @@ class FeedbackCommandsCog(commands.Cog):
                 return
 
             # Get feedback data from cache
-            feedback_list = await asyncio.to_thread(excel_cache.get_data, "feedback")
+            feedback_list = await deal_cache.aget("feedback")
 
             if not feedback_list:
                 embed = discord.Embed(
@@ -141,22 +154,14 @@ class FeedbackCommandsCog(commands.Cog):
                 return
 
             try:
-                # Create a pandas DataFrame
-                import io
+                # Build the CSV with the standard library: pandas is not a runtime
+                # dependency of this bot.
+                csv_text = _feedback_to_csv(feedback_list)
 
-                import pandas as pd
-
-                df = pd.DataFrame(feedback_list)
-
-                # Create CSV data in memory
-                csv_buffer = io.StringIO()
-                df.to_csv(csv_buffer, index=False)
-                csv_buffer.seek(0)
-
-                # Create a Discord file from the CSV data
                 date_str = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
                 file = discord.File(
-                    io.BytesIO(csv_buffer.getvalue().encode()), filename=f"feedback_export_{date_str}.csv"
+                    io.BytesIO(csv_text.encode()),
+                    filename=f"feedback_export_{date_str}.csv",
                 )
 
                 # Send the file
@@ -169,10 +174,10 @@ class FeedbackCommandsCog(commands.Cog):
 
                 await interaction.followup.send(embed=embed, file=file, ephemeral=True)
                 logger.info(f"✅ User {interaction.user.id} successfully exported {len(feedback_list)} feedback items")
-            except ImportError:
-                logger.error("❌ Error: pandas library not available for CSV export")
+            except (OSError, ValueError) as exc:
+                logger.error(f"❌ Error: could not build the feedback CSV: {exc}")
                 await interaction.followup.send(
-                    "❌ Export gagal: Library pandas tidak tersedia. Hubungi pengembang bot.", ephemeral=True
+                    "❌ Export gagal: file CSV tidak bisa dibuat. Coba lagi nanti.", ephemeral=True
                 )
 
         except Exception as e:

@@ -223,6 +223,24 @@ class FakeInteraction:
         return FakeMessage()
 
 
+def async_getter(value):
+    """Async stand-in for ``deal_cache.aget``, returning a fixed value."""
+
+    async def _get(key):
+        return value
+
+    return _get
+
+
+def async_setter(store):
+    """Async stand-in for ``deal_cache.aset``, recording writes in ``store``."""
+
+    async def _set(key, data):
+        store[key] = data
+
+    return _set
+
+
 async def call_command(command, cog, interaction, *args, **kwargs):
     """Invoke a ``discord.app_commands.Command`` callback directly."""
     return await command.callback(cog, interaction, *args, **kwargs)

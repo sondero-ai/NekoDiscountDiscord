@@ -77,17 +77,23 @@ class TestChecks:
     def test_cache_check_passes_on_an_empty_cache(self):
         assert healthcheck.check_cache()["ok"] is True
 
-    def test_cache_check_reports_a_corrupt_workbook(self, tmp_path, monkeypatch):
-        import src.utils.excel_cache as excel_cache_module
+    def test_cache_check_reports_a_corrupt_database(self, tmp_path, monkeypatch):
+        import src.services.cache as cache_module
 
-        broken = tmp_path / "cache_data.xlsx"
-        broken.write_text("definitely not a workbook")
-        monkeypatch.setattr(excel_cache_module.excel_cache, "cache_file", str(broken))
+        broken = tmp_path / "deals_cache.sqlite3"
+        broken.write_bytes(b"this is definitely not a sqlite database" * 50)
+        monkeypatch.setattr(cache_module.deal_cache, "db_file", str(broken))
 
         result = healthcheck.check_cache()
 
         assert result["ok"] is False
-        assert "unreadable" in result["detail"]
+        assert "unusable" in result["detail"]
+
+    def test_cache_check_reports_stats(self):
+        result = healthcheck.check_cache()
+
+        assert result["ok"] is True
+        assert "hits=" in result["detail"] and "misses=" in result["detail"]
 
     def test_heartbeat_check_fails_without_a_file(self):
         result = healthcheck.check_heartbeat()
