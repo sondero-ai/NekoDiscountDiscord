@@ -20,6 +20,9 @@ logger_module = importlib.import_module("src.utils.logger")
 rate_limiter_module = importlib.import_module("src.utils.rate_limiter")
 config_module = importlib.import_module("src.utils.config_manager")
 
+# Canonical Discord webhook shape; the manager refuses anything else.
+VALID_WEBHOOK_URL = "https://discord.com/api/webhooks/123456789012345678/aBcDeFgHiJkLmNoPqRsTuVwX"
+
 
 class FakeWebhookResponse:
     def __init__(self, status=204, text="ok"):
@@ -371,7 +374,7 @@ class TestWebhookManager:
     def test_add_and_remove_webhook(self):
         manager = webhook_module.WebhookManager()
 
-        assert manager.add_webhook("main", "https://hook", 85, "id") is True
+        assert manager.add_webhook("main", VALID_WEBHOOK_URL, 85, "id") is True
         config = manager.get_webhooks()["main"]
         assert config["threshold"] == 85
         assert config["language"] == "id"
@@ -383,7 +386,7 @@ class TestWebhookManager:
 
     def test_get_webhooks_returns_shallow_copy(self):
         manager = webhook_module.WebhookManager()
-        manager.add_webhook("main", "https://hook")
+        manager.add_webhook("main", VALID_WEBHOOK_URL)
 
         snapshot = manager.get_webhooks()
         snapshot["extra"] = {"url": "https://other"}

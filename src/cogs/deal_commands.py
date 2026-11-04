@@ -65,11 +65,20 @@ class DealCog(commands.Cog):
                 f"{EMOJIS['TIME']} {get_message('info.fetching_deals', lang)}", wait=True
             )
 
-            # First check if in cache
-            cache_key = f"all_deals:{region}"
+            # First check if in cache (the minimum discount is part of the key so a
+            # /setdiscount change is not served from a stale cache entry)
+            min_discount = config_manager.get_min_discount()
+            cache_key = f"all_deals:{region}:min{min_discount}"
 
             # Create task for fetching
-            fetch_task = asyncio.create_task(fetch_deals(region=region, limit=scan_limit, cache_key=cache_key))
+            fetch_task = asyncio.create_task(
+                fetch_deals(
+                    region=region,
+                    limit=scan_limit,
+                    cache_key=cache_key,
+                    discount_filter=min_discount,
+                )
+            )
 
             # Wait with timeout handling
             try:

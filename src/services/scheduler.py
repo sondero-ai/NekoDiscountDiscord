@@ -118,14 +118,18 @@ async def send_daily_update(bot: discord.Client) -> None:
             # Send webhook notifications asynchronously
             asyncio.create_task(webhook_manager.notify_multiple_deals(big_deals, 75))
 
-        # Process each channel
-        for channel_id, settings in subscribed_channels.items():
+        # Process each channel. Stale ids are collected and removed after the loop:
+        # deleting inside the iteration raises "dictionary changed size during
+        # iteration" as soon as two channels are missing, which aborted the whole
+        # daily push.
+        stale_channel_ids: list[str] = []
+        for channel_id, settings in list(subscribed_channels.items()):
             try:
                 # Get channel object
                 channel = bot.get_channel(int(channel_id))
                 if not channel:
                     logger.warning(f"⚠️ Channel {channel_id} tidak ditemukan, menghapus dari langganan")
-                    del subscribed_channels[channel_id]
+                    stale_channel_ids.append(channel_id)
                     continue
 
                 # Get channel region
@@ -151,6 +155,10 @@ async def send_daily_update(bot: discord.Client) -> None:
 
             except Exception as e:
                 logger.error(f"❌ Error saat mengirim update harian ke channel {channel_id}: {e}")
+
+        # Drop subscriptions pointing at channels the bot can no longer see
+        for channel_id in stale_channel_ids:
+            subscribed_channels.pop(channel_id, None)
 
         # Save subscribed channels (in case any were removed)
         config_manager.config["SUBSCRIBED_CHANNELS"] = subscribed_channels

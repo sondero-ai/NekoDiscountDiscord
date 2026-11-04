@@ -103,6 +103,42 @@ async def check_permissions(user_or_interaction, permission=None):
     return not (permission and not getattr(interaction.user.guild_permissions, permission, False))
 
 
+async def check_global_permissions(user_or_interaction, permission="administrator"):
+    """Gate commands that mutate process-wide settings.
+
+    These commands (webhooks, /setdiscount, /reload_config, ...) change state for
+    every guild the bot is in, so guild-local permissions are not enough: any
+    guild owner or administrator could otherwise hijack the whole process.
+
+    Allowed callers:
+      * users listed in the bot-wide ``ADMIN_IDS`` config key, or
+      * any user passing the guild permission check **when ADMIN_IDS is empty**,
+        so a fresh install without an operator list is not locked out.
+    """
+    from src.utils.config_manager import config_manager
+
+    if isinstance(user_or_interaction, (int, str)):
+        user_id = str(user_or_interaction)
+    else:
+        interaction = user_or_interaction
+        if not interaction.guild:
+            return False
+        user_id = str(interaction.user.id)
+
+    admin_ids = {str(admin_id) for admin_id in config_manager.config.get("ADMIN_IDS", [])}
+    if user_id in admin_ids:
+        return True
+
+    if not admin_ids:
+        logger.warning("ADMIN_IDS is empty in config.json; falling back to guild permissions for a global command")
+        if isinstance(user_or_interaction, (int, str)):
+            return False
+        return await check_permissions(user_or_interaction, permission)
+
+    logger.warning(f"⚠️ User {user_id} denied a global command (not in ADMIN_IDS)")
+    return False
+
+
 async def send_permission_error(interaction):
     """
     Send a permission error message
@@ -136,7 +172,7 @@ NekoDiscount bot mengumpulkan informasi berikut:
 **Penggunaan Data**:
 • Data hanya digunakan untuk menyediakan layanan bot
 • Tidak ada data yang dibagikan dengan pihak ketiga
-• Data disimpan secara lokal dan dienkripsi
+• Data disimpan sebagai file JSON di server bot (tidak dienkripsi)
 
 **Hak Pengguna**:
 • `/remove_my_data` - Menghapus semua data pribadi
@@ -170,7 +206,7 @@ Data dikumpulkan dengan tujuan:
 **4. Hak Pengguna**
 Anda memiliki hak untuk:
 • Mengakses data pribadi Anda
-• Menghapus data pribadi Anda dengan perintah /deletemydata
+• Menghapus data pribadi Anda dengan perintah /remove_my_data
 • Meminta informasi tentang data yang disimpan
 
 **5. Keamanan**

@@ -110,7 +110,14 @@ class StoreCog(commands.Cog):
 
         try:
             # Create task for fetching store deals
-            fetch_task = asyncio.create_task(fetch_deals(region=region, store_filter=store, limit=scan_limit))
+            fetch_task = asyncio.create_task(
+                fetch_deals(
+                    region=region,
+                    store_filter=store,
+                    limit=scan_limit,
+                    discount_filter=config_manager.get_min_discount(),
+                )
+            )
             try:
                 deals = await asyncio.wait_for(fetch_task, timeout=30.0)
             except TimeoutError:

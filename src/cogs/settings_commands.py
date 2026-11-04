@@ -1,5 +1,6 @@
 import datetime
 import json
+import os
 
 import discord
 from discord import app_commands
@@ -10,8 +11,27 @@ from src.utils.config_manager import config_manager
 from src.utils.excel_cache import ExcelCache
 from src.utils.language_manager import language_manager
 from src.utils.logger import logger
-from src.utils.security import check_permissions, sanitize_input, send_permission_error
+from src.utils.security import (
+    check_global_permissions,
+    sanitize_input,
+    send_permission_error,
+)
 from src.utils.theme_manager import get_theme, setup_theme
+
+# Config keys whose values are credentials and must never be echoed back to Discord.
+SENSITIVE_KEY_MARKERS = ("TOKEN", "WEBHOOK", "SECRET", "PASSWORD", "API_KEY", "PRIVATE_KEY")
+
+
+def is_sensitive_key(key: str) -> bool:
+    """Return True when a config key holds a credential."""
+    return any(marker in key.upper() for marker in SENSITIVE_KEY_MARKERS)
+
+
+def format_config_value(key: str, value: object) -> str:
+    """Render a config value for display, masking credentials."""
+    if is_sensitive_key(key):
+        return "`<redacted>`"
+    return f"`{value}`"
 
 
 async def language_autocomplete(interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
@@ -165,8 +185,8 @@ class SettingsCog(commands.Cog):
             user_id = str(interaction.user.id)
             lang = language_manager.get_user_language(user_id)
 
-            # Check permission
-            if not await check_permissions(interaction, "administrator"):
+            # Check permission (bot-wide operator: these settings are process-global)
+            if not await check_global_permissions(interaction, "administrator"):
                 await send_permission_error(interaction)
                 return
 
@@ -176,8 +196,9 @@ class SettingsCog(commands.Cog):
                 await self.send_error_embed(interaction, get_message("error.invalid_discount", lang), lang)
                 return
 
-            # Update config
+            # Persist to config.json and apply immediately, without a restart
             config_manager.config["MIN_DISCOUNT"] = persen
+            config_manager.min_discount = persen
             config_manager.save_config()
 
             # Create success embed
@@ -218,8 +239,8 @@ class SettingsCog(commands.Cog):
             user_id = str(interaction.user.id)
             lang = language_manager.get_user_language(user_id)
 
-            # Check permission
-            if not await check_permissions(interaction, "administrator"):
+            # Check permission (bot-wide operator: these settings are process-global)
+            if not await check_global_permissions(interaction, "administrator"):
                 await send_permission_error(interaction)
                 return
 
@@ -271,8 +292,8 @@ class SettingsCog(commands.Cog):
             user_id = str(interaction.user.id)
             lang = language_manager.get_user_language(user_id)
 
-            # Check permission
-            if not await check_permissions(interaction, "administrator"):
+            # Check permission (bot-wide operator: these settings are process-global)
+            if not await check_global_permissions(interaction, "administrator"):
                 await send_permission_error(interaction)
                 return
 
@@ -350,8 +371,8 @@ class SettingsCog(commands.Cog):
             user_id = str(interaction.user.id)
             lang = language_manager.get_user_language(user_id)
 
-            # Check permission
-            if not await check_permissions(interaction, "administrator"):
+            # Check permission (bot-wide operator: these settings are process-global)
+            if not await check_global_permissions(interaction, "administrator"):
                 await send_permission_error(interaction)
                 return
 
@@ -360,20 +381,26 @@ class SettingsCog(commands.Cog):
             old_config = config_manager.config.copy()
 
             try:
-                # Reload configuration
-                config_manager._load_config()
-                config_manager._load_user_settings()
+                # The loaders return fresh state; it has to be assigned back or the
+                # command reloads nothing and reports "no changes" forever.
+                config_manager.config = config_manager._load_config()
+                config_manager.user_settings = config_manager._load_user_settings()
+                if os.getenv("MIN_DISCOUNT") is None:
+                    config_manager.min_discount = config_manager._coerce_min_discount(
+                        config_manager.config.get("MIN_DISCOUNT")
+                    )
 
-                # Generate summary of changes
+                # Generate summary of changes (credentials are never echoed back)
                 changes = []
                 for key in set(list(old_config.keys()) + list(config_manager.config.keys())):
                     if key not in old_config:
-                        changes.append(f"➕ Added: `{key}` = `{config_manager.config[key]}`")
+                        changes.append(f"➕ Added: `{key}` = {format_config_value(key, config_manager.config[key])}")
                     elif key not in config_manager.config:
                         changes.append(f"➖ Removed: `{key}`")
                     elif old_config[key] != config_manager.config[key]:
                         changes.append(
-                            f"🔄 Changed: `{key}` from `{old_config[key]}` to `{config_manager.config[key]}`"
+                            f"🔄 Changed: `{key}` from {format_config_value(key, old_config[key])} "
+                            f"to {format_config_value(key, config_manager.config[key])}"
                         )
 
                 if changes:

@@ -25,20 +25,33 @@ class ConfigManager:
         # Use defaults from constants module for missing values
         self.excel_cache_file = os.getenv("EXCEL_CACHE_FILE", DEFAULTS.EXCEL_CACHE_FILE)
         self.scan_limit = int(os.getenv("SCAN_LIMIT", str(DEFAULTS.MAX_SCAN_LIMIT)))
-        self.min_discount = int(os.getenv("MIN_DISCOUNT", str(DEFAULTS.MIN_DISCOUNT)))
+        # Environment pins the value; config.json is the persisted fallback so that
+        # /setdiscount survives a restart on hosts without MIN_DISCOUNT exported.
+        env_min_discount = os.getenv("MIN_DISCOUNT")
+        if env_min_discount is None:
+            self.min_discount = self._coerce_min_discount(self.config.get("MIN_DISCOUNT"))
+        else:
+            self.min_discount = self._coerce_min_discount(env_min_discount)
 
         # Log cache file location
         if not os.path.exists(self.excel_cache_file):
             logger.info(f"Excel cache file will be created at: {self.excel_cache_file}")
 
     def _load_config(self):
-        """Load configuration from config.json or create default if not exists"""
+        """Load configuration from config.json or create default if not exists
+
+        The Discord token is never stored here: it belongs in the environment
+        (.env), which is git-ignored. Older releases persisted it into
+        config.json, so a leftover value is dropped on load.
+        """
         try:
             with open("config.json") as f:
-                return json.load(f)
+                config = json.load(f)
+            if config.pop("DISCORD_TOKEN", None):
+                logger.warning("Dropped a stored DISCORD_TOKEN from config.json; the token must live in .env only")
+            return config
         except FileNotFoundError:
             default_config: dict[str, Any] = {
-                "DISCORD_TOKEN": os.getenv("DISCORD_TOKEN"),
                 "CHANNEL_ID": [],
                 "MIN_DISCOUNT": DEFAULTS.MIN_DISCOUNT,
                 "SCAN_LIMIT": DEFAULTS.MAX_SCAN_LIMIT,
@@ -46,6 +59,18 @@ class ConfigManager:
             with open("config.json", "w") as f:
                 json.dump(default_config, f, indent=2)
             return default_config
+
+    @staticmethod
+    def _coerce_min_discount(value):
+        """Clamp a discount percentage into 1..100, falling back to the default."""
+        try:
+            return max(1, min(100, int(value)))
+        except (TypeError, ValueError):
+            return DEFAULTS.MIN_DISCOUNT
+
+    def get_min_discount(self) -> int:
+        """Return the active minimum discount percentage for deal listings."""
+        return self.min_discount
 
     def _load_user_settings(self):
         """Load user settings from user_settings.json or create default if not exists"""

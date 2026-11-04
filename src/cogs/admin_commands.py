@@ -7,7 +7,7 @@ from discord.ext import commands
 from src.utils.discord_webhook import webhook_manager
 from src.utils.language_manager import language_manager
 from src.utils.logger import logger
-from src.utils.security import check_permissions, send_permission_error
+from src.utils.security import check_global_permissions, send_permission_error
 
 
 class AdminCog(commands.Cog):
@@ -28,8 +28,8 @@ class AdminCog(commands.Cog):
     ):
         """Add a Discord webhook for big deal notifications"""
         try:
-            # Check permissions
-            if not await check_permissions(interaction, "administrator"):
+            # Check permissions (bot-wide operator: webhooks are process-global)
+            if not await check_global_permissions(interaction, "administrator"):
                 await send_permission_error(interaction)
                 return
 
@@ -51,8 +51,12 @@ class AdminCog(commands.Cog):
                 await interaction.followup.send("❌ **Error**: URL Discord webhook tidak valid", ephemeral=True)
                 return
 
-            # Add webhook
-            webhook_manager.add_webhook(nama, url, threshold, language)
+            # Add webhook (the manager re-validates the URL and refuses bad ones)
+            if not webhook_manager.add_webhook(nama, url, threshold, language):
+                await interaction.followup.send(
+                    "❌ **Error**: Webhook gagal disimpan, periksa URL-nya.", ephemeral=True
+                )
+                return
 
             # Get user's language for response
             user_lang = language_manager.get_user_language(str(interaction.user.id))
@@ -95,8 +99,8 @@ class AdminCog(commands.Cog):
     async def webhook_remove(self, interaction: discord.Interaction, nama: str) -> None:
         """Remove a Discord webhook"""
         try:
-            # Check permissions
-            if not await check_permissions(interaction, "administrator"):
+            # Check permissions (bot-wide operator: webhooks are process-global)
+            if not await check_global_permissions(interaction, "administrator"):
                 await send_permission_error(interaction)
                 return
 
@@ -140,8 +144,8 @@ class AdminCog(commands.Cog):
     async def webhook_list(self, interaction: discord.Interaction) -> None:
         """List all configured webhooks"""
         try:
-            # Check permissions
-            if not await check_permissions(interaction, "administrator"):
+            # Check permissions (bot-wide operator: webhooks are process-global)
+            if not await check_global_permissions(interaction, "administrator"):
                 await send_permission_error(interaction)
                 return
 
@@ -215,8 +219,8 @@ class AdminCog(commands.Cog):
     async def webhook_test(self, interaction: discord.Interaction, nama: str) -> None:
         """Send a test notification to a webhook"""
         try:
-            # Check permissions
-            if not await check_permissions(interaction, "administrator"):
+            # Check permissions (bot-wide operator: webhooks are process-global)
+            if not await check_global_permissions(interaction, "administrator"):
                 await send_permission_error(interaction)
                 return
 

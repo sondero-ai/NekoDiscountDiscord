@@ -44,6 +44,9 @@ def isolated_runtime_state(tmp_path, monkeypatch):
         monkeypatch.setattr(config_manager, attribute, copy.deepcopy(getattr(config_manager, attribute)))
     for method in ("save_config", "save_user_settings", "save_global_settings"):
         monkeypatch.setattr(config_manager, method, lambda: None)
+    # Bot-wide admin commands are gated by ADMIN_IDS; the fake interactions used by
+    # the tests act as user "1", so it has to be the operator of the temp config.
+    config_manager.config["ADMIN_IDS"] = ["1"]
 
     wishlist_manager = wishlist_module.wishlist_manager
     monkeypatch.setattr(wishlist_manager, "wishlist_file", str(tmp_path / "wishlists.json"))

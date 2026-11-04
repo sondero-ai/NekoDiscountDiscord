@@ -145,7 +145,7 @@ class TestSettingsCog:
 
         def reload():
             config_module.config_manager.config = {"A": 2, "NEW": "x"}
-            return {}
+            return {"A": 2, "NEW": "x"}
 
         monkeypatch.setattr(config_module.config_manager, "_load_config", reload)
         monkeypatch.setattr(config_module.config_manager, "_load_user_settings", lambda: {})

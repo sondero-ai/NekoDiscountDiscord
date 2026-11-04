@@ -7,8 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- Nothing yet
+### Security
+- **The bot token can no longer be written to disk**: `config.json` is no longer
+  seeded with `DISCORD_TOKEN`, a leftover value is stripped on load, and every
+  runtime state file (`config.json`, `user_settings.json`, `global_settings.json`,
+  `wishlists.json`, `feedback.json`, `cache_data.xlsx`, `data/`) is now git-ignored
+  and untracked.
+- **Bot-wide admin gating**: commands that mutate process-global state
+  (`/webhook_add`, `/webhook_remove`, `/webhook_list`, `/webhook_test`,
+  `/setdiscount`, `/setscan`, `/settheme`, `/reload_config`) now require the caller
+  to be listed in `ADMIN_IDS` instead of accepting any guild administrator.
+- **Credential redaction in `/reload_config`**: token, webhook and secret values are
+  masked in the change summary.
+- **Webhook URL validation**: only canonical
+  `https://discord.com/api/webhooks/<id>/<token>` URLs are accepted, and
+  `/webhook_add` reports a rejected URL instead of silently storing it.
+- Privacy policy no longer claims encryption and points at the real
+  `/remove_my_data` command.
+
+### Fixed
+- `/reload_config` actually reloads: the loaders' return values are assigned back
+  instead of being discarded.
+- `/setdiscount` now drives the minimum discount used by `/cek`, `/toko` and the
+  genre listing; cache keys include the threshold so a change is not served from a
+  stale entry.
+- The daily update no longer raises
+  `RuntimeError: dictionary changed size during iteration` when more than one
+  subscribed channel is missing.
+- The wishlist cog shares the single `WishlistManager` singleton with the
+  notification service, so both read and write the same data.
 
 ---
 

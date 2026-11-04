@@ -4,3 +4,13 @@ __pycache__/
 *.pyc
 logs/*.log
 logs/*.log.*
+
+# Runtime state: written by the bot at startup and mutated on every command.
+# Never commit these — they hold the live config, user IDs and wishlists.
+config.json
+user_settings.json
+global_settings.json
+wishlists.json
+feedback.json
+cache_data.xlsx
+data/

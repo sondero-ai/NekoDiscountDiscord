@@ -9,15 +9,16 @@ from src.constants.defaults import DEFAULTS
 from src.locales import get_message
 from src.services.fetch_deals import fetch_deals
 from src.services.leaderboard import leaderboard_manager
-from src.services.wishlist import WishlistManager
+from src.services.wishlist import wishlist_manager
 from src.utils.config_manager import config_manager
 from src.utils.language_manager import language_manager
 from src.utils.logger import logger
 from src.utils.security import sanitize_input
 from src.utils.theme_manager import get_theme
 
-# Initialize WishlistManager
-wishlist_manager = WishlistManager()
+# Use the shared singleton: a second WishlistManager keeps its own copy of
+# wishlists.json, so writes made by the cogs were invisible to the notification
+# service and each save overwrote the other's changes.
 
 # Common game titles for autocomplete
 _GAME_CACHE: set[str] = set()

@@ -1,11 +1,26 @@
 import asyncio
 import datetime
+import re
 from typing import Any
 
 import aiohttp
 
 from src.utils.config_manager import config_manager
 from src.utils.logger import logger
+
+# Discord webhook URLs are credentials: anyone holding one can post to the channel.
+# Only the canonical form is accepted so the bot never sends requests to an
+# arbitrary host supplied through /webhook_add.
+WEBHOOK_URL_PREFIX = "https://discord.com/api/webhooks/"
+WEBHOOK_URL_PATTERN = re.compile(r"^[0-9]+/[A-Za-z0-9_.-]+$")
+
+
+def is_valid_webhook_url(url: object) -> bool:
+    """Return True only for a canonical Discord webhook URL."""
+    if not isinstance(url, str) or not url.startswith(WEBHOOK_URL_PREFIX):
+        return False
+    remainder = url[len(WEBHOOK_URL_PREFIX) :].split("?", 1)[0]
+    return WEBHOOK_URL_PATTERN.match(remainder) is not None
 
 
 class WebhookManager:
@@ -75,6 +90,9 @@ class WebhookManager:
 
     def add_webhook(self, name, url, threshold=75, language="en", enabled=True):
         """Add or update a webhook configuration"""
+        if not is_valid_webhook_url(url):
+            logger.error(f"❌ Menolak webhook '{name}': URL bukan webhook Discord yang valid")
+            return False
         try:
             self.webhooks[name] = {
                 "url": url,

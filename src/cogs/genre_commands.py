@@ -119,7 +119,7 @@ class GenreCog(commands.Cog):
             region = config_manager.get_user_preference(user_id, "region", "us")
 
             # Create a unique cache key for genre filtering
-            cache_key = f"filter:genre:{genre.lower()}:{region}:{scan_limit}"
+            cache_key = f"filter:genre:{genre.lower()}:{region}:{scan_limit}:min{config_manager.get_min_discount()}"
             logger.info(f"🔑 Menggunakan cache key: {cache_key} untuk filter genre '{genre}'")
 
             # Send status message
@@ -138,6 +138,7 @@ class GenreCog(commands.Cog):
                         channel=interaction.channel,
                         limit=100,  # Fetch more games to have better genre coverage
                         cache_key=cache_key,
+                        discount_filter=config_manager.get_min_discount(),
                     )
                 )
 
