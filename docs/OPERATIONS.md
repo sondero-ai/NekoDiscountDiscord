@@ -57,6 +57,30 @@ the unit is up and the healthcheck passes; on a running-but-unhealthy bot it pri
 The systemd unit itself carries `OnFailure=neko-discount-alert.service`, which handles a
 dead unit independently of the cron job.
 
+## CI watcher
+
+`scripts/ci-watch.sh`, installed as `/usr/local/bin/gh-ci-watch` and driven by
+`gh-ci-watch.timer` every 5 minutes, watches GitHub Actions for this repository:
+
+- while GitHub reports the Actions component as anything but `operational`, it logs
+  `waiting for the platform` and does nothing else;
+- once operational, it looks at the run for the current `main` head: queued/running runs
+  are left alone, a `startup_failure`/`failure` run is rerun (or re-dispatched when it has
+  no jobs to rerun), up to 3 attempts;
+- it posts to Discord (webhook `Kukuru CI watcher` in `#cron-jobs`, URL in
+  `/etc/neko-discount-alert.env`) only when it acts, when CI goes green, or when it gives
+  up after 3 attempts. State lives in `~/.hermes/cache/gh-ci-watch-state.json`.
+
+```bash
+sudo systemctl start gh-ci-watch.service     # one tick now
+journalctl -u gh-ci-watch.service -n 20 -o cat
+systemctl list-timers gh-ci-watch.timer
+sudo systemctl disable --now gh-ci-watch.timer   # stop watching
+```
+
+`gh` must be authenticated as an account with the `workflow` scope, otherwise a
+re-dispatch is rejected: `gh auth refresh -h github.com -s workflow`.
+
 ## Log events worth grepping
 
 | Event | Meaning |
