@@ -29,6 +29,7 @@ Example Usage:
     >>> url = EpicAPI.get_free_games_url("US")
     >>> # "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?country=US"
 """
+
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
@@ -46,7 +47,6 @@ GOG_REGION_MAP: dict[str, tuple[str, str]] = {
 }
 
 
-
 @dataclass(frozen=True)
 class SteamAPI:
     """
@@ -60,6 +60,7 @@ class SteamAPI:
         FEATURED_CATEGORIES: Endpoint for featured game categories
         APP_DETAILS: Endpoint for individual app details
     """
+
     BASE_URL: str = "https://store.steampowered.com/api"
     FEATURED_CATEGORIES: str = "/featuredcategories"
     APP_DETAILS: str = "/appdetails"
@@ -103,6 +104,7 @@ class SteamSpyAPI:
     Attributes:
         BASE_URL: Base URL for SteamSpy API
     """
+
     BASE_URL: str = "https://steamspy.com/api.php"
 
     @classmethod
@@ -131,6 +133,7 @@ class EpicAPI:
         BASE_URL: Base URL for Epic Games Store API
         FREE_GAMES: Endpoint for free games promotions
     """
+
     BASE_URL: str = "https://store-site-backend-static.ak.epicgames.com"
     FREE_GAMES: str = "/freeGamesPromotions"
 
@@ -160,6 +163,7 @@ class GogAPI:
         BASE_URL: Base URL for the GOG catalog API
         CATALOG: Path of the catalog search endpoint
     """
+
     BASE_URL: str = "https://catalog.gog.com"
     CATALOG: str = "/v1/catalog"
 
@@ -195,7 +199,9 @@ class GogAPI:
         return f"{cls.BASE_URL}{cls.CATALOG}?{cls._query(region, limit, sort)}"
 
     @classmethod
-    def get_filtered_games_url(cls, region: str = "us", limit: int = 20, sort: str = "popularity", **params: object) -> str:
+    def get_filtered_games_url(
+        cls, region: str = "us", limit: int = 20, sort: str = "popularity", **params: object
+    ) -> str:
         """
         Get the URL for filtered games with custom parameters.
 

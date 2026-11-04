@@ -4,11 +4,12 @@ Steam API client for fetching game deals.
 This module provides the SteamClient class for interacting with
 Steam Store API and SteamSpy API to fetch game deals and discounts.
 """
-from typing import List, Dict, Any, Optional
+
+from typing import Any
 
 from src.api.base_client import BaseAPIClient
-from src.utils.logger import logger
 from src.constants.api_endpoints import SteamAPI, SteamSpyAPI
+from src.utils.logger import logger
 
 
 class SteamClient(BaseAPIClient):
@@ -28,9 +29,9 @@ class SteamClient(BaseAPIClient):
         self,
         region: str = "us",
         limit: int = 20,
-        endpoint: Optional[str] = None,
+        endpoint: str | None = None,
         **kwargs,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Fetch deals from Steam.
 
@@ -57,7 +58,7 @@ class SteamClient(BaseAPIClient):
         region: str,
         limit: int,
         endpoint: str,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Fetch deals from SteamSpy API.
 
@@ -76,15 +77,15 @@ class SteamClient(BaseAPIClient):
         if not data:
             return []
 
-        deals = []
+        deals: list[dict[str, Any]] = []
         for app_id, game_data in data.items():
             if len(deals) >= limit:
                 break
 
             # Only include games with a discount
-            discount = game_data.get('discount', 0)
+            discount = game_data.get("discount", 0)
             if discount > 0:
-                price = game_data.get('price', 0)
+                price = game_data.get("price", 0)
                 price_display = self.format_price_by_region(price, region, discount)
 
                 # Extract genres
@@ -92,15 +93,17 @@ class SteamClient(BaseAPIClient):
                 if isinstance(genres, list):
                     genres = ", ".join(genres)
 
-                deals.append({
-                    "title": game_data.get("name", "Unknown"),
-                    "store": "Steam",
-                    "price": price_display,
-                    "thumbnail": f"https://cdn.akamai.steamstatic.com/steam/apps/{app_id}/header.jpg",
-                    "genres": genres,
-                    "discount_percent": discount,
-                    "app_id": app_id,
-                })
+                deals.append(
+                    {
+                        "title": game_data.get("name", "Unknown"),
+                        "store": "Steam",
+                        "price": price_display,
+                        "thumbnail": f"https://cdn.akamai.steamstatic.com/steam/apps/{app_id}/header.jpg",
+                        "genres": genres,
+                        "discount_percent": discount,
+                        "app_id": app_id,
+                    }
+                )
 
         return deals
 
@@ -108,7 +111,7 @@ class SteamClient(BaseAPIClient):
         self,
         region: str,
         limit: int,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Fetch deals from Steam featured categories.
 
@@ -126,7 +129,7 @@ class SteamClient(BaseAPIClient):
         if not data:
             return []
 
-        deals = []
+        deals: list[dict[str, Any]] = []
         categories = ["specials", "top_sellers", "new_releases"]
 
         for category in categories:
@@ -141,7 +144,7 @@ class SteamClient(BaseAPIClient):
                 if len(deals) >= limit:
                     break
 
-                discount_percent = game.get('discount_percent', 0)
+                discount_percent = game.get("discount_percent", 0)
 
                 # For specials, include all; for others, only discounted
                 if category == "specials" or discount_percent > 0:
@@ -153,10 +156,10 @@ class SteamClient(BaseAPIClient):
 
     def _parse_featured_game(
         self,
-        game: Dict[str, Any],
+        game: dict[str, Any],
         region: str,
         discount_percent: int,
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """
         Parse a game from featured categories response.
 
@@ -169,20 +172,18 @@ class SteamClient(BaseAPIClient):
             Deal dictionary or None if parsing fails
         """
         try:
-            final_price = game.get('final_price', 0)
+            final_price = game.get("final_price", 0)
 
             # Format price based on region
-            if region.lower() == 'id':
+            if region.lower() == "id":
                 # Steam API returns prices in IDR directly for ID region
                 if discount_percent > 0:
-                    price_info = f"Diskon {discount_percent}% - Rp{int(final_price/100):,}".replace(',', '.')
+                    price_info = f"Diskon {discount_percent}% - Rp{int(final_price / 100):,}".replace(",", ".")
                 else:
-                    price_info = f"Rp{int(final_price/100):,}".replace(',', '.')
+                    price_info = f"Rp{int(final_price / 100):,}".replace(",", ".")
             else:
                 # For non-ID regions, divide by 100 (cents to dollars)
-                price_info = self.format_price_by_region(
-                    final_price / 100, region, discount_percent
-                )
+                price_info = self.format_price_by_region(final_price / 100, region, discount_percent)
 
             # Get app_id
             app_id = game.get("id")
@@ -203,7 +204,7 @@ class SteamClient(BaseAPIClient):
             logger.warning(f"⚠️ Error parsing Steam game: {e}")
             return None
 
-    def _extract_genres(self, game: Dict[str, Any]) -> str:
+    def _extract_genres(self, game: dict[str, Any]) -> str:
         """
         Extract genres from game data.
 
@@ -214,21 +215,21 @@ class SteamClient(BaseAPIClient):
             Comma-separated genre string or 'Unknown'
         """
         genres = "Unknown"
-        if game.get("genres"):
-            if isinstance(game.get("genres"), list):
-                genre_descriptions = []
-                for genre_obj in game.get("genres"):
-                    if isinstance(genre_obj, dict) and "description" in genre_obj:
-                        genre_descriptions.append(genre_obj["description"])
-                if genre_descriptions:
-                    genres = ", ".join(genre_descriptions)
+        genres_raw = game.get("genres")
+        if genres_raw and isinstance(genres_raw, list):
+            genre_descriptions = []
+            for genre_obj in genres_raw:
+                if isinstance(genre_obj, dict) and "description" in genre_obj:
+                    genre_descriptions.append(genre_obj["description"])
+            if genre_descriptions:
+                genres = ", ".join(genre_descriptions)
         return genres
 
     async def get_app_details(
         self,
         app_id: str,
         region: str = "us",
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """
         Get detailed information about a specific game.
 

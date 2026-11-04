@@ -5,17 +5,19 @@ This module provides the BaseAPIClient class which implements common
 functionality for all API clients including retry logic, error handling,
 and timeout management.
 """
-import asyncio
-import aiohttp
-from typing import Optional, Dict, Any, List
-from abc import ABC, abstractmethod
 
-from src.utils.logger import logger
+import asyncio
+from abc import ABC, abstractmethod
+from typing import Any
+
+import aiohttp
+
 from src.constants.api_endpoints import (
-    API_TIMEOUT_SECONDS,
     API_RETRY_COUNT,
     API_RETRY_DELAY_SECONDS,
+    API_TIMEOUT_SECONDS,
 )
+from src.utils.logger import logger
 
 
 class BaseAPIClient(ABC):
@@ -58,9 +60,9 @@ class BaseAPIClient(ABC):
     async def get(
         self,
         endpoint: str = "",
-        params: Optional[Dict[str, Any]] = None,
-        full_url: Optional[str] = None,
-    ) -> Optional[Dict]:
+        params: dict[str, Any] | None = None,
+        full_url: str | None = None,
+    ) -> dict | None:
         """
         Make GET request with error handling and retry logic.
 
@@ -76,32 +78,27 @@ class BaseAPIClient(ABC):
 
         for attempt in range(self.retry_count):
             try:
-                async with aiohttp.ClientSession(timeout=self.timeout) as session:
-                    async with session.get(url, params=params) as response:
-                        if response.status == 200:
-                            return await response.json()
-                        else:
-                            logger.warning(
-                                f"API returned status {response.status} for {url}"
-                            )
-                            # Don't retry on client errors (4xx)
-                            if 400 <= response.status < 500:
-                                return None
+                async with (
+                    aiohttp.ClientSession(timeout=self.timeout) as session,
+                    session.get(url, params=params) as response,
+                ):
+                    if response.status == 200:
+                        return await response.json()
+                    logger.warning(f"API returned status {response.status} for {url}")
+                    # Don't retry on client errors (4xx)
+                    if 400 <= response.status < 500:
+                        return None
 
             except aiohttp.ClientError as e:
-                logger.error(
-                    f"API request failed (attempt {attempt + 1}/{self.retry_count}): {e}"
-                )
-            except asyncio.TimeoutError:
-                logger.error(
-                    f"API request timed out (attempt {attempt + 1}/{self.retry_count}): {url}"
-                )
+                logger.error(f"API request failed (attempt {attempt + 1}/{self.retry_count}): {e}")
+            except TimeoutError:
+                logger.error(f"API request timed out (attempt {attempt + 1}/{self.retry_count}): {url}")
             except Exception as e:
                 logger.error(f"Unexpected error in API request: {e}")
 
             # Wait before retrying with exponential backoff
             if attempt < self.retry_count - 1:
-                delay = self.retry_delay * (2 ** attempt)
+                delay = self.retry_delay * (2**attempt)
                 await asyncio.sleep(delay)
 
         return None
@@ -112,7 +109,7 @@ class BaseAPIClient(ABC):
         region: str = "us",
         limit: int = 20,
         **kwargs,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Fetch deals from the store.
 
@@ -148,18 +145,18 @@ class BaseAPIClient(ABC):
         try:
             # Convert to float if string with decimal
             if isinstance(price, str):
-                price = float(price.replace(',', '.'))
+                price = float(price.replace(",", "."))
 
             # Format based on region
-            if region.lower() == 'id':
+            if region.lower() == "id":
                 # Indonesian Rupiah (approximate conversion rate)
                 idr_price = int(price * 15000)
-                formatted = f"Rp{idr_price:,}".replace(',', '.')
+                formatted = f"Rp{idr_price:,}".replace(",", ".")
                 if discount_percent > 0:
                     return f"Diskon {discount_percent}% - {formatted}"
                 return formatted
 
-            elif region.lower() in ['jp', 'jpy']:
+            elif region.lower() in ["jp", "jpy"]:
                 # Japanese Yen
                 jpy_price = int(price * 140)
                 formatted = f"¥{jpy_price:,}"

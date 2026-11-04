@@ -24,7 +24,6 @@ Example Usage:
     >>> # Get Discord color by name
     >>> discord_color = EmbedColors.get_discord_color("error")
 """
-from typing import List, Tuple
 
 
 class EmbedColors:
@@ -52,47 +51,47 @@ class EmbedColors:
     """
 
     # Discord brand colors (RGB tuples)
-    BLURPLE: Tuple[int, int, int] = (114, 137, 218)
+    BLURPLE: tuple[int, int, int] = (114, 137, 218)
     """Discord's official brand color."""
 
     # Status colors
-    SUCCESS: Tuple[int, int, int] = (87, 242, 135)
+    SUCCESS: tuple[int, int, int] = (87, 242, 135)
     """Green color for success messages and confirmations."""
 
-    ERROR: Tuple[int, int, int] = (237, 66, 69)
+    ERROR: tuple[int, int, int] = (237, 66, 69)
     """Red color for error messages and failures."""
 
-    WARNING: Tuple[int, int, int] = (254, 231, 92)
+    WARNING: tuple[int, int, int] = (254, 231, 92)
     """Yellow color for warning messages."""
 
-    INFO: Tuple[int, int, int] = (88, 101, 242)
+    INFO: tuple[int, int, int] = (88, 101, 242)
     """Blue color for informational messages."""
 
     # Store colors
-    STEAM: Tuple[int, int, int] = (0, 170, 255)
+    STEAM: tuple[int, int, int] = (0, 170, 255)
     """Steam's brand blue color."""
 
-    EPIC: Tuple[int, int, int] = (66, 70, 77)
+    EPIC: tuple[int, int, int] = (66, 70, 77)
     """Epic Games Store's dark gray color."""
 
-    GOG: Tuple[int, int, int] = (133, 20, 143)
+    GOG: tuple[int, int, int] = (133, 20, 143)
     """GOG's purple brand color."""
 
     # Store colors as lists (for compatibility with existing code)
-    STEAM_LIST: List[int] = [0, 170, 255]
+    STEAM_LIST: list[int] = [0, 170, 255]
     """Steam color as list for backward compatibility."""
 
-    EPIC_LIST: List[int] = [66, 70, 77]
+    EPIC_LIST: list[int] = [66, 70, 77]
     """Epic color as list for backward compatibility."""
 
-    GOG_LIST: List[int] = [133, 20, 143]
+    GOG_LIST: list[int] = [133, 20, 143]
     """GOG color as list for backward compatibility."""
 
-    DEFAULT_LIST: List[int] = [114, 137, 218]
+    DEFAULT_LIST: list[int] = [114, 137, 218]
     """Default color (BLURPLE) as list for backward compatibility."""
 
     @classmethod
-    def get_store_color(cls, store_name: str) -> Tuple[int, int, int]:
+    def get_store_color(cls, store_name: str) -> tuple[int, int, int]:
         """
         Get color tuple for a specific store.
 
@@ -112,7 +111,7 @@ class EmbedColors:
         return store_colors.get(store_name.lower(), cls.BLURPLE)
 
     @classmethod
-    def get_store_color_list(cls, store_name: str) -> List[int]:
+    def get_store_color_list(cls, store_name: str) -> list[int]:
         """
         Get color as list for a specific store (for compatibility).
 
@@ -134,7 +133,7 @@ class EmbedColors:
         return store_colors.get(store_name.lower(), cls.DEFAULT_LIST)
 
     @classmethod
-    def to_discord_color(cls, rgb: Tuple[int, int, int]) -> int:
+    def to_discord_color(cls, rgb: tuple[int, int, int]) -> int:
         """
         Convert RGB tuple to Discord color integer.
 

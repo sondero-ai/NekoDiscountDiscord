@@ -1,10 +1,13 @@
 import json
 import os
 from datetime import datetime
+from typing import Any
+
 from src.utils.logger import logger
 
+
 class WishlistManager:
-    def __init__(self, wishlist_file='wishlists.json'):
+    def __init__(self, wishlist_file="wishlists.json"):
         self.wishlists = {}
         self.wishlist_file = wishlist_file
         self.load_wishlists()
@@ -13,7 +16,7 @@ class WishlistManager:
         """Load wishlists from JSON file"""
         try:
             if os.path.exists(self.wishlist_file):
-                with open(self.wishlist_file, 'r') as f:
+                with open(self.wishlist_file) as f:
                     self.wishlists = json.load(f)
                 logger.info(f"✅ Berhasil memuat {len(self.wishlists)} wishlist dari file {self.wishlist_file}")
             else:
@@ -25,7 +28,7 @@ class WishlistManager:
     def save_wishlists(self):
         """Save wishlists to JSON file"""
         try:
-            with open(self.wishlist_file, 'w') as f:
+            with open(self.wishlist_file, "w") as f:
                 json.dump(self.wishlists, f, indent=4)
             logger.info(f"✅ Berhasil menyimpan {len(self.wishlists)} wishlist ke file {self.wishlist_file}")
         except Exception as e:
@@ -46,17 +49,17 @@ class WishlistManager:
             self.wishlists[user_id] = []
 
         # Ensure required fields exist
-        if 'title' not in game:
+        if "title" not in game:
             return False
 
         # Add missing fields if not provided
-        if 'added_at' not in game:
-            game['added_at'] = datetime.now().isoformat()
-        if 'notify' not in game:
-            game['notify'] = True  # Default to notify enabled
+        if "added_at" not in game:
+            game["added_at"] = datetime.now().isoformat()
+        if "notify" not in game:
+            game["notify"] = True  # Default to notify enabled
 
         # Check if game already exists
-        if any(g['title'].lower() == game['title'].lower() for g in self.wishlists[user_id]):
+        if any(g["title"].lower() == game["title"].lower() for g in self.wishlists[user_id]):
             return False
 
         self.wishlists[user_id].append(game)
@@ -79,8 +82,7 @@ class WishlistManager:
             return False
 
         initial_length = len(self.wishlists[user_id])
-        self.wishlists[user_id] = [g for g in self.wishlists[user_id]
-                                 if g['title'].lower() != game_title.lower()]
+        self.wishlists[user_id] = [g for g in self.wishlists[user_id] if g["title"].lower() != game_title.lower()]
 
         if len(self.wishlists[user_id]) < initial_length:
             self.save_wishlists()
@@ -104,8 +106,8 @@ class WishlistManager:
             return False
 
         for game in self.wishlists[user_id]:
-            if game['title'].lower() == game_title.lower():
-                game['notify'] = notify
+            if game["title"].lower() == game_title.lower():
+                game["notify"] = notify
                 self.save_wishlists()
                 logger.info(f"✅ Notifikasi untuk game '{game_title}' diubah ke {notify} untuk user {user_id}")
                 return True
@@ -160,9 +162,11 @@ class WishlistManager:
 
         for user_id, wishlist in self.wishlists.items():
             for game in wishlist:
-                if (game_title_lower in game['title'].lower() and
-                    game.get('notify', True) and  # Check if notifications are enabled
-                    not game.get('notified', False)):  # Check if notification already sent
+                if (
+                    game_title_lower in game["title"].lower()
+                    and game.get("notify", True)  # Check if notifications are enabled
+                    and not game.get("notified", False)
+                ):  # Check if notification already sent
                     users_to_notify.append(user_id)
                     break  # Only notify once per user
 
@@ -183,9 +187,9 @@ class WishlistManager:
             return False
 
         for game in self.wishlists[user_id]:
-            if game_title.lower() in game['title'].lower():
-                game['notified'] = True
-                game['notified_at'] = datetime.now().isoformat()
+            if game_title.lower() in game["title"].lower():
+                game["notified"] = True
+                game["notified_at"] = datetime.now().isoformat()
                 self.save_wishlists()
                 logger.info(f"✅ Game '{game_title}' ditandai sebagai telah dinotifikasi untuk user {user_id}")
                 return True
@@ -202,10 +206,10 @@ class WishlistManager:
         Returns:
             dict: Dictionary of user_id -> [matching deals]
         """
-        user_matches = {}
+        user_matches: dict[str, list[dict[str, Any]]] = {}
 
         for deal in deals:
-            deal_title = deal.get('title', '').lower()
+            deal_title = deal.get("title", "").lower()
             if not deal_title:
                 continue
 
@@ -214,19 +218,14 @@ class WishlistManager:
                     user_matches[user_id] = []
 
                 for game in wishlist:
-                    game_title = game.get('title', '').lower()
+                    game_title = game.get("title", "").lower()
                     # Check if deal matches wishlist game
-                    if game_title in deal_title or deal_title in game_title:
-                        # Check if notification is enabled and not already notified
-                        if game.get('notify', True) and not game.get('notified', False):
-                            # Add match information
-                            match_info = {
-                                'wishlist_game': game['title'],
-                                'deal': deal,
-                                'user_id': user_id
-                            }
-                            user_matches[user_id].append(match_info)
-                            # Don't break here to allow matching multiple wishlist games
+                    title_matches = game_title in deal_title or deal_title in game_title
+                    # Only notify once per game, and only when notifications are enabled
+                    if title_matches and game.get("notify", True) and not game.get("notified", False):
+                        match_info = {"wishlist_game": game["title"], "deal": deal, "user_id": user_id}
+                        user_matches[user_id].append(match_info)
+                        # Don't break here to allow matching multiple wishlist games
 
         # Remove users with no matches
         user_matches = {k: v for k, v in user_matches.items() if v}
@@ -262,6 +261,7 @@ class WishlistManager:
         except Exception as e:
             logger.error(f"❌ Error deleting wishlist for user {user_id}: {e}")
             return False
+
 
 # Initialize a default instance of WishlistManager to be used across the application
 wishlist_manager = WishlistManager()

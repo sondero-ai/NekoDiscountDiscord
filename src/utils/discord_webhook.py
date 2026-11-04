@@ -1,14 +1,18 @@
-import aiohttp
 import asyncio
 import datetime
-from src.utils.logger import logger
+from typing import Any
+
+import aiohttp
+
 from src.utils.config_manager import config_manager
+from src.utils.logger import logger
+
 
 class WebhookManager:
     """Manages Discord webhook integration for big promo notifications"""
 
     def __init__(self):
-        self.webhooks = {}
+        self.webhooks: dict[str, Any] = {}
         try:
             self.load_webhooks()
         except Exception as e:
@@ -43,9 +47,7 @@ class WebhookManager:
         """Send data to a Discord webhook"""
         try:
             async with aiohttp.ClientSession() as session:
-                webhook_data = {
-                    "embeds": [embed_data]
-                }
+                webhook_data = {"embeds": [embed_data]}
 
                 try:
                     async with session.post(webhook_url, json=webhook_data) as response:
@@ -77,9 +79,9 @@ class WebhookManager:
             self.webhooks[name] = {
                 "url": url,
                 "threshold": threshold,  # Discount percentage threshold for notifications
-                "language": language,    # Language for notifications (en/id)
-                "enabled": enabled,      # Whether this webhook is active
-                "last_sent": None        # Timestamp of last notification
+                "language": language,  # Language for notifications (en/id)
+                "enabled": enabled,  # Whether this webhook is active
+                "last_sent": None,  # Timestamp of last notification
             }
             self.save_webhooks()
             logger.info(f"✅ Webhook '{name}' berhasil ditambahkan dengan threshold {threshold}%")
@@ -120,17 +122,17 @@ class WebhookManager:
             # Create embed data
             thumbnail = deal.get("thumbnail", "")
             store = deal.get("store", "Unknown")
-            store_emoji = "🎯" if store == "Steam" else "🌟" if store == "Epic Games" else "🎲" if store == "GOG" else "🎮"
+            store_emoji = (
+                "🎯" if store == "Steam" else "🌟" if store == "Epic Games" else "🎲" if store == "GOG" else "🎮"
+            )
 
             # Base embed that will be customized for each language
-            base_embed = {
+            base_embed: dict[str, Any] = {
                 "title": f"{store_emoji} {deal['title']}",
                 "color": 15158332,  # Red color for big discounts
                 "timestamp": datetime.datetime.now().isoformat(),
                 "thumbnail": {"url": thumbnail} if thumbnail else None,
-                "footer": {
-                    "text": f"NekoDiscount Bot • {datetime.datetime.now().strftime('%Y-%m-%d')}"
-                }
+                "footer": {"text": f"NekoDiscount Bot • {datetime.datetime.now().strftime('%Y-%m-%d')}"},
             }
 
             # Make a copy to avoid modifying during iteration
@@ -176,7 +178,9 @@ class WebhookManager:
                         logger.warning(f"⚠️ Webhook '{name}' tidak ditemukan dan akan dihapus")
                     elif result:
                         sent_count += 1
-                        logger.info(f"✅ Notifikasi promo besar berhasil dikirim ke webhook '{name}' ({deal['title']} - {discount_percent}%)")
+                        logger.info(
+                            f"✅ Notifikasi promo besar berhasil dikirim ke webhook '{name}' ({deal['title']} - {discount_percent}%)"
+                        )
 
                         # Update last sent timestamp
                         self.webhooks[name]["last_sent"] = datetime.datetime.now().isoformat()
@@ -225,6 +229,7 @@ class WebhookManager:
         except Exception as e:
             logger.error(f"❌ Error dalam notify_multiple_deals: {e}")
             return 0
+
 
 # Global instance
 webhook_manager = WebhookManager()

@@ -1,5 +1,6 @@
-from src.utils.logger import logger
 from src.utils.config_manager import config_manager
+from src.utils.logger import logger
+
 
 class LanguageManager:
     """Manages language localization for the bot"""
@@ -19,7 +20,6 @@ class LanguageManager:
                 # General
                 "error_occurred": "An error occurred",
                 "command_processed": "Command processed successfully",
-
                 # Deal information
                 "price": "Price",
                 "store": "Store",
@@ -35,7 +35,6 @@ class LanguageManager:
                 "ends_in_days": "Ends in {days} days",
                 "ends_today": "Ends today!",
                 "end_date_unknown": "End date unknown",
-
                 # Commands
                 "search_in_progress": "Search in progress...",
                 "please_wait": "Please wait",
@@ -44,42 +43,35 @@ class LanguageManager:
                 "page": "Page",
                 "region": "Region",
                 "limit": "Limit",
-
                 # Wishlist
                 "wishlist_title": "Your Wishlist",
                 "wishlist_empty": "Your wishlist is empty",
                 "wishlist_added": "Added to wishlist",
                 "wishlist_removed": "Removed from wishlist",
                 "wishlist_alert": "Wishlist Game Alert!",
-
                 # Genres
                 "available_genres": "Available Genres",
                 "genre_search": "Searching for games with genre",
                 "genre_not_found": "No games found with that genre",
-
                 # Notifications
                 "notification_enabled": "Notifications enabled",
                 "notification_disabled": "Notifications disabled",
-
                 # Scheduler
                 "daily_deals_title": "Daily Game Deals Update",
                 "check_out_deals": "Check out these amazing deals!",
                 "and_more": "...and {count} more",
-
                 # Settings
                 "settings_updated": "Settings updated",
                 "current_settings": "Current Settings",
-
                 # Help
                 "help_title": "Help and Commands",
                 "command_list": "Command List",
                 "command_description": "Description",
-
                 # Discord webhook
                 "webhook_added": "Webhook added successfully",
                 "webhook_removed": "Webhook removed successfully",
                 "webhook_list": "Webhook List",
-                "webhook_notification": "Big Discount Alert!"
+                "webhook_notification": "Big Discount Alert!",
             }
 
             # Indonesian translations
@@ -87,7 +79,6 @@ class LanguageManager:
                 # General
                 "error_occurred": "Terjadi kesalahan",
                 "command_processed": "Perintah berhasil diproses",
-
                 # Deal information
                 "price": "Harga",
                 "store": "Toko",
@@ -103,7 +94,6 @@ class LanguageManager:
                 "ends_in_days": "Berakhir dalam {days} hari",
                 "ends_today": "Berakhir hari ini!",
                 "end_date_unknown": "Tanggal berakhir tidak diketahui",
-
                 # Commands
                 "search_in_progress": "Pencarian sedang berlangsung...",
                 "please_wait": "Mohon tunggu",
@@ -112,42 +102,35 @@ class LanguageManager:
                 "page": "Halaman",
                 "region": "Region",
                 "limit": "Batas",
-
                 # Wishlist
                 "wishlist_title": "Wishlist Kamu",
                 "wishlist_empty": "Wishlist kamu kosong",
                 "wishlist_added": "Ditambahkan ke wishlist",
                 "wishlist_removed": "Dihapus dari wishlist",
                 "wishlist_alert": "Pemberitahuan Game Wishlist!",
-
                 # Genres
                 "available_genres": "Genre yang Tersedia",
                 "genre_search": "Mencari game dengan genre",
                 "genre_not_found": "Tidak ada game yang ditemukan dengan genre tersebut",
-
                 # Notifications
                 "notification_enabled": "Notifikasi diaktifkan",
                 "notification_disabled": "Notifikasi dinonaktifkan",
-
                 # Scheduler
                 "daily_deals_title": "Update Promo Game Harian",
                 "check_out_deals": "Lihat promo game terbaik hari ini!",
                 "and_more": "...dan {count} lainnya",
-
                 # Settings
                 "settings_updated": "Pengaturan diperbarui",
                 "current_settings": "Pengaturan Saat Ini",
-
                 # Help
                 "help_title": "Bantuan dan Perintah",
                 "command_list": "Daftar Perintah",
                 "command_description": "Deskripsi",
-
                 # Discord webhook
                 "webhook_added": "Webhook berhasil ditambahkan",
                 "webhook_removed": "Webhook berhasil dihapus",
                 "webhook_list": "Daftar Webhook",
-                "webhook_notification": "Pemberitahuan Diskon Besar!"
+                "webhook_notification": "Pemberitahuan Diskon Besar!",
             }
 
             logger.info(f"✅ Berhasil memuat terjemahan untuk {len(self.translations)} bahasa")
@@ -214,6 +197,7 @@ class LanguageManager:
     def get_available_languages(self):
         """Get list of available languages"""
         return list(self.translations.keys())
+
 
 # Global instance
 language_manager = LanguageManager()

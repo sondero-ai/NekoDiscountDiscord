@@ -1,8 +1,11 @@
-import pandas as pd
-from datetime import datetime, timedelta
 import os
-from src.utils.logger import logger
+from datetime import datetime, timedelta
+
 import openpyxl
+import pandas as pd
+
+from src.utils.logger import logger
+
 
 class ExcelCache:
     """Excel-based caching system for game deals"""
@@ -14,9 +17,9 @@ class ExcelCache:
     def _sanitize_key(self, key):
         """Sanitize key to be Excel sheet name compatible"""
         # Replace invalid characters with underscore
-        invalid_chars = [':', '/', '\\', '?', '*', '[', ']']
+        invalid_chars = [":", "/", "\\", "?", "*", "[", "]"]
         for char in invalid_chars:
-            key = key.replace(char, '_')
+            key = key.replace(char, "_")
         return key
 
     def get_data(self, key):
@@ -83,7 +86,9 @@ class ExcelCache:
                                 workbook.save(self.cache_file)
 
                     # Now we can safely write to the sheet
-                    with pd.ExcelWriter(self.cache_file, mode="a", engine="openpyxl", if_sheet_exists="replace") as writer:
+                    with pd.ExcelWriter(
+                        self.cache_file, mode="a", engine="openpyxl", if_sheet_exists="replace"
+                    ) as writer:
                         df.to_excel(writer, sheet_name=sheet_name, index=False)
 
                 except Exception as inner_e:

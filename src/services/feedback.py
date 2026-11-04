@@ -1,10 +1,12 @@
 import json
 import os
 from datetime import datetime
+
 from src.utils.logger import logger
 
+
 class FeedbackManager:
-    def __init__(self, feedback_file='feedback.json'):
+    def __init__(self, feedback_file="feedback.json"):
         """Initialize FeedbackManager with JSON file storage"""
         self.feedback_file = feedback_file
         self.feedback_list = self._load_feedback()
@@ -13,7 +15,7 @@ class FeedbackManager:
         """Load feedback from JSON file"""
         try:
             if os.path.exists(self.feedback_file):
-                with open(self.feedback_file, 'r') as f:
+                with open(self.feedback_file) as f:
                     feedback_data = json.load(f)
                 logger.info(f"✅ Loaded {len(feedback_data)} feedback entries from {self.feedback_file}")
                 return feedback_data
@@ -27,7 +29,7 @@ class FeedbackManager:
     def _save_feedback(self):
         """Save feedback to JSON file"""
         try:
-            with open(self.feedback_file, 'w') as f:
+            with open(self.feedback_file, "w") as f:
                 json.dump(self.feedback_list, f, indent=2)
             logger.info(f"✅ Saved {len(self.feedback_list)} feedback entries to {self.feedback_file}")
         except Exception as e:
@@ -48,10 +50,10 @@ class FeedbackManager:
         try:
             # Create feedback entry
             feedback_entry = {
-                'user_id': str(user_id),
-                'message': message,
-                'rating': rating,
-                'submitted_at': datetime.now().isoformat()
+                "user_id": str(user_id),
+                "message": message,
+                "rating": rating,
+                "submitted_at": datetime.now().isoformat(),
             }
 
             # Add to list
@@ -86,7 +88,7 @@ class FeedbackManager:
             list: List of feedback entries from the user
         """
         user_id = str(user_id)
-        return [f for f in self.feedback_list if f['user_id'] == user_id]
+        return [f for f in self.feedback_list if f["user_id"] == user_id]
 
     def clear_all_feedback(self):
         """
@@ -102,6 +104,7 @@ class FeedbackManager:
             logger.info(f"✅ Cleared all feedback ({count} entries)")
 
         return count
+
 
 # Create a singleton instance
 feedback_manager = FeedbackManager()

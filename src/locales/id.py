@@ -22,7 +22,6 @@ MESSAGES = {
     "success.unsubscribed": "Kamu telah berhenti berlangganan {notification_type}.",
     "success.config_reloaded": "Konfigurasi berhasil dimuat ulang",
     "success.feedback_sent": "Feedback kamu telah dikirim ke developer. Terima kasih!",
-
     # ============================================
     # ERROR MESSAGES (Pesan Error)
     # ============================================
@@ -45,7 +44,6 @@ MESSAGES = {
     "error.config_not_found": "File config.json tidak ditemukan!",
     "error.config_invalid": "Format file config.json tidak valid! Pastikan JSON sudah benar.",
     "error.command_not_found": "Perintah `/{command}` tidak ditemukan. Ketik `/help` untuk melihat daftar perintah yang tersedia.",
-
     # ============================================
     # INFO MESSAGES (Pesan Informasi)
     # ============================================
@@ -56,7 +54,6 @@ MESSAGES = {
     "info.not_subscribed": "Kamu tidak berlangganan notifikasi apapun saat ini.",
     "info.cache_cleared": "Cache data telah dihapus. Pencarian berikutnya akan mengambil data baru.",
     "info.no_feedback": "Belum ada feedback yang dikirimkan.",
-
     # ============================================
     # WARNING MESSAGES (Pesan Peringatan)
     # ============================================
@@ -64,7 +61,6 @@ MESSAGES = {
     "warning.confirm_clear": "Apakah kamu yakin ingin menghapus semua {count} game dari wishlist kamu?",
     "warning.action_irreversible": "Tindakan ini tidak dapat dibatalkan!",
     "warning.cancelled": "Tindakan telah dibatalkan.",
-
     # ============================================
     # EMBED TITLES (Judul Embed)
     # ============================================
@@ -84,7 +80,6 @@ MESSAGES = {
     "embed.all_time_low_title": "Harga Terendah Sepanjang Masa!",
     "embed.confirm_clear_title": "Konfirmasi Penghapusan",
     "embed.stats_title": "Statistik",
-
     # ============================================
     # EMBED DESCRIPTIONS (Deskripsi Embed)
     # ============================================
@@ -95,7 +90,6 @@ MESSAGES = {
     "embed.all_time_low_desc": "Game ini mencapai harga terendah sepanjang masa:",
     "embed.help_welcome": "Selamat datang di NekoDiscount Bot! Berikut adalah daftar perintah yang tersedia, dikelompokkan berdasarkan kategori untuk memudahkan penggunaan.",
     "embed.notification_desc": "Status langganan notifikasi kamu saat ini:",
-
     # ============================================
     # EMBED FIELD LABELS (Label Field Embed)
     # ============================================
@@ -121,7 +115,6 @@ MESSAGES = {
     "field.parameters": "Parameter",
     "field.notes": "Catatan",
     "field.info": "Info",
-
     # ============================================
     # EMBED FOOTERS (Footer Embed)
     # ============================================
@@ -136,7 +129,6 @@ MESSAGES = {
     "footer.currency_format": "Mata uang game akan ditampilkan dalam format ini",
     "footer.last_updated": "Terakhir diperbarui • Halaman {page}/{total}",
     "footer.bot_tagline": "NekoDiscount Bot • Menghemat adalah Gaya Hidup",
-
     # ============================================
     # BUTTON LABELS (Label Tombol)
     # ============================================
@@ -146,7 +138,6 @@ MESSAGES = {
     "button.previous": "Sebelumnya",
     "button.first": "Pertama",
     "button.last": "Terakhir",
-
     # ============================================
     # NOTIFICATION TYPES (Jenis Notifikasi)
     # ============================================
@@ -154,7 +145,6 @@ MESSAGES = {
     "notification.type.wishlist": "diskon game di wishlist",
     "notification.type.all_time_low": "harga terendah sepanjang masa",
     "notification.type.all": "semua jenis notifikasi",
-
     # ============================================
     # COMMAND CATEGORIES (Kategori Perintah)
     # ============================================
@@ -164,7 +154,6 @@ MESSAGES = {
     "category.settings": "Pengaturan",
     "category.notifications": "Notifikasi",
     "category.info": "Informasi & Bantuan",
-
     # ============================================
     # COMMAND DESCRIPTIONS (Deskripsi Perintah)
     # ============================================
@@ -196,7 +185,6 @@ MESSAGES = {
     "cmd.feedback": "Kirim feedback atau laporan bug kepada developer",
     "cmd.privacy": "Informasi tentang kebijakan privasi dan data yang kami simpan",
     "cmd.remove_my_data": "Hapus semua data pribadi Anda dari bot",
-
     # ============================================
     # MISC MESSAGES (Pesan Lainnya)
     # ============================================

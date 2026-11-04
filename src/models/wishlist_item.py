@@ -22,9 +22,9 @@ Example:
     >>> # Deserialize from dictionary
     >>> item_restored = WishlistItem.from_dict(data)
 """
+
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional
 
 
 @dataclass
@@ -49,12 +49,13 @@ class WishlistItem:
         to_dict(): Convert the item to a dictionary for serialization.
         from_dict(data): Create a WishlistItem instance from a dictionary.
     """
+
     title: str
     added_at: datetime = field(default_factory=datetime.now)
     notify: bool = True
     notified: bool = False
-    notified_at: Optional[datetime] = None
-    last_checked: Optional[datetime] = None
+    notified_at: datetime | None = None
+    last_checked: datetime | None = None
     store: str = ""
 
     def to_dict(self) -> dict:

@@ -3,20 +3,27 @@ Fetch game deals from multiple stores.
 
 This module provides functions to fetch deals from Steam, Epic Games, and GOG stores.
 """
-import aiohttp
+
 import re
-from src.utils.logger import logger
-from src.utils.excel_cache import ExcelCache
+from typing import Any
+
+import aiohttp
+
+from src.api.gog_client import GogClient
 
 # Import constants
 from src.constants.api_endpoints import (
-    SteamAPI, SteamSpyAPI, EpicAPI, GogAPI,
-    API_TIMEOUT_SECONDS, DEFAULT_THUMBNAIL_URL
+    API_TIMEOUT_SECONDS,
+    DEFAULT_THUMBNAIL_URL,
+    EpicAPI,
+    SteamAPI,
+    SteamSpyAPI,
 )
-from src.constants.emojis import Emojis
 from src.constants.colors import EmbedColors
 from src.constants.defaults import DEFAULTS
-from src.api.gog_client import GogClient
+from src.constants.emojis import Emojis
+from src.utils.excel_cache import ExcelCache
+from src.utils.logger import logger
 
 # Import Deal model
 
@@ -27,14 +34,24 @@ excel_cache = ExcelCache()
 def sanitize_cache_key(key):
     """Sanitize cache key to be safe for Excel sheet names"""
     # Replace invalid characters with underscores
-    key = re.sub(r'[:\\/*?\[\]]', '_', key)
+    key = re.sub(r"[:\\/*?\[\]]", "_", key)
     # Ensure key is not too long for Excel sheet name (max 31 chars)
     if len(key) > 30:
         key = key[:30]
     return key
 
 
-async def fetch_deals(region="us", store_filter=None, genre_filter=None, steam_endpoint=None, limit=20, channel=None, cache_key=None, search_term=None, discount_filter=None):
+async def fetch_deals(
+    region="us",
+    store_filter=None,
+    genre_filter=None,
+    steam_endpoint=None,
+    limit=20,
+    channel=None,
+    cache_key=None,
+    search_term=None,
+    discount_filter=None,
+):
     """
     Fetch game deals from multiple stores with caching support
 
@@ -70,7 +87,9 @@ async def fetch_deals(region="us", store_filter=None, genre_filter=None, steam_e
         all_deals = []
 
         # Fetch from each store based on filters
-        logger.info(f"🔍 Fetching deals for region: {region}, store_filter: {store_filter}, genre_filter: {genre_filter}, limit: {limit}")
+        logger.info(
+            f"🔍 Fetching deals for region: {region}, store_filter: {store_filter}, genre_filter: {genre_filter}, limit: {limit}"
+        )
 
         if not store_filter or store_filter.lower() == "steam":
             logger.info("🔍 Fetching deals from Steam...")
@@ -99,20 +118,18 @@ async def fetch_deals(region="us", store_filter=None, genre_filter=None, steam_e
         # Apply search term filter if specified
         if search_term:
             search_term_lower = search_term.lower()
-            filtered_deals = [
-                deal for deal in all_deals
-                if search_term_lower in deal.get("title", "").lower()
-            ]
-            logger.info(f"🔍 Applied search term filter '{search_term}': {len(filtered_deals)}/{len(all_deals)} deals match")
+            filtered_deals = [deal for deal in all_deals if search_term_lower in deal.get("title", "").lower()]
+            logger.info(
+                f"🔍 Applied search term filter '{search_term}': {len(filtered_deals)}/{len(all_deals)} deals match"
+            )
             all_deals = filtered_deals
 
         # Apply discount filter if specified
         if discount_filter:
-            filtered_deals = [
-                deal for deal in all_deals
-                if deal.get("discount_percent", 0) >= discount_filter
-            ]
-            logger.info(f"🔍 Applied discount filter {discount_filter}%: {len(filtered_deals)}/{len(all_deals)} deals match")
+            filtered_deals = [deal for deal in all_deals if deal.get("discount_percent", 0) >= discount_filter]
+            logger.info(
+                f"🔍 Applied discount filter {discount_filter}%: {len(filtered_deals)}/{len(all_deals)} deals match"
+            )
             all_deals = filtered_deals
 
         # Ensure all deals have required fields
@@ -140,7 +157,7 @@ async def fetch_deals(region="us", store_filter=None, genre_filter=None, steam_e
         all_deals.sort(key=lambda x: x.get("discount_percent", 0), reverse=True)
 
         # Count deals by store for logging
-        store_counts = {}
+        store_counts: dict[str, int] = {}
         for deal in all_deals:
             store = deal.get("store", "Unknown")
             store_counts[store] = store_counts.get(store, 0) + 1
@@ -175,13 +192,42 @@ def _apply_genre_filter(all_deals, genre_filter):
         if not deal.get("genres") or deal.get("genres") == "Unknown":
             # Common genres to look for in titles
             common_genres = [
-                "Action", "Adventure", "RPG", "Strategy", "Simulation",
-                "Sports", "Racing", "Puzzle", "Platformer", "Shooter",
-                "Horror", "Survival", "Open World", "Indie", "MMO",
-                "Fighting", "Casual", "Stealth", "Battle Royale", "MOBA",
-                "Roguelike", "Roguelite", "FPS", "TPS", "Retro", "2D", "3D",
-                "VR", "Card", "Board", "Tactical", "Builder", "Management",
-                "City Builder", "Tower Defense", "Turn-Based"
+                "Action",
+                "Adventure",
+                "RPG",
+                "Strategy",
+                "Simulation",
+                "Sports",
+                "Racing",
+                "Puzzle",
+                "Platformer",
+                "Shooter",
+                "Horror",
+                "Survival",
+                "Open World",
+                "Indie",
+                "MMO",
+                "Fighting",
+                "Casual",
+                "Stealth",
+                "Battle Royale",
+                "MOBA",
+                "Roguelike",
+                "Roguelite",
+                "FPS",
+                "TPS",
+                "Retro",
+                "2D",
+                "3D",
+                "VR",
+                "Card",
+                "Board",
+                "Tactical",
+                "Builder",
+                "Management",
+                "City Builder",
+                "Tower Defense",
+                "Turn-Based",
             ]
 
             # Check if title contains any common genre
@@ -197,8 +243,7 @@ def _apply_genre_filter(all_deals, genre_filter):
 
     # First check exact matches in genre field
     filtered_deals = [
-        deal for deal in all_deals
-        if deal.get("genres") and genre_filter_lower in deal.get("genres", "").lower()
+        deal for deal in all_deals if deal.get("genres") and genre_filter_lower in deal.get("genres", "").lower()
     ]
 
     # If not enough results, also check for partial matches in genre field
@@ -210,9 +255,9 @@ def _apply_genre_filter(all_deals, genre_filter):
         for keyword in genre_keywords:
             if len(keyword) >= 3:  # Only use keywords of sufficient length
                 partial_matches = [
-                    deal for deal in all_deals
-                    if deal.get("genres") and keyword in deal.get("genres", "").lower()
-                    and deal not in filtered_deals
+                    deal
+                    for deal in all_deals
+                    if deal.get("genres") and keyword in deal.get("genres", "").lower() and deal not in filtered_deals
                 ]
                 filtered_deals.extend(partial_matches)
 
@@ -223,9 +268,9 @@ def _apply_genre_filter(all_deals, genre_filter):
     # If still not enough results, also check the title as a fallback
     if len(filtered_deals) < 5:
         title_matches = [
-            deal for deal in all_deals
-            if genre_filter_lower in deal.get("title", "").lower()
-            and deal not in filtered_deals
+            deal
+            for deal in all_deals
+            if genre_filter_lower in deal.get("title", "").lower() and deal not in filtered_deals
         ]
         filtered_deals.extend(title_matches)
 
@@ -238,9 +283,9 @@ def _apply_genre_filter(all_deals, genre_filter):
         for keyword in genre_keywords:
             if len(keyword) >= 3:  # Only use keywords of sufficient length
                 partial_matches = [
-                    deal for deal in all_deals
-                    if keyword in deal.get("title", "").lower()
-                    and deal not in filtered_deals
+                    deal
+                    for deal in all_deals
+                    if keyword in deal.get("title", "").lower() and deal not in filtered_deals
                 ]
                 filtered_deals.extend(partial_matches)
 
@@ -259,12 +304,12 @@ def get_discount_percentage(price_text):
 
         if "diskon" in str(price_text).lower():
             # Extract percentage from "Diskon XX% - $YY"
-            match = re.search(r'diskon\s+(\d+)%', str(price_text).lower())
+            match = re.search(r"diskon\s+(\d+)%", str(price_text).lower())
             if match:
                 return int(match.group(1))
 
         # Try to extract any percentage in the string
-        match = re.search(r'(\d+)%', str(price_text))
+        match = re.search(r"(\d+)%", str(price_text))
         if match:
             return int(match.group(1))
 
@@ -289,17 +334,17 @@ def format_price_by_region(price, region, discount_percent=0):
     try:
         # Convert to float if string with decimal
         if isinstance(price, str):
-            price = float(price.replace(',', '.'))
+            price = float(price.replace(",", "."))
 
         # Format based on region using constants
-        if region.lower() == 'id':
+        if region.lower() == "id":
             # Indonesian Rupiah
             idr_price = int(price * DEFAULTS.USD_TO_IDR_RATE)
             if discount_percent > 0:
-                return f"Diskon {discount_percent}% - Rp{idr_price:,}".replace(',', '.')
+                return f"Diskon {discount_percent}% - Rp{idr_price:,}".replace(",", ".")
             else:
-                return f"Rp{idr_price:,}".replace(',', '.')
-        elif region.lower() in ['jp', 'jpy']:
+                return f"Rp{idr_price:,}".replace(",", ".")
+        elif region.lower() in ["jp", "jpy"]:
             # Japanese Yen
             jpy_price = int(price * DEFAULTS.USD_TO_JPY_RATE)
             if discount_percent > 0:
@@ -323,16 +368,13 @@ async def fetch_steam_deals(region, endpoint=None, limit=20):
         timeout = aiohttp.ClientTimeout(total=API_TIMEOUT_SECONDS)
         async with aiohttp.ClientSession(timeout=timeout) as session:
             # Use SteamSpy API for popular games or Steam API
-            if endpoint:
-                url = SteamSpyAPI.get_request_url(endpoint)
-            else:
-                url = SteamAPI.get_featured_url(region)
+            url = SteamSpyAPI.get_request_url(endpoint) if endpoint else SteamAPI.get_featured_url(region)
 
             logger.info(f"🔍 Fetching Steam deals from URL: {url}")
             async with session.get(url) as response:
                 if response.status == 200:
                     data = await response.json()
-                    deals = []
+                    deals: list[dict[str, Any]] = []
 
                     # Process Steam data
                     if endpoint:
@@ -342,10 +384,10 @@ async def fetch_steam_deals(region, endpoint=None, limit=20):
                                 break
 
                             # Only include games with a discount
-                            discount = game_data.get('discount', 0)
+                            discount = game_data.get("discount", 0)
                             if discount > 0:
                                 # Price is already in USD format from SteamSpy
-                                price = game_data.get('price', 0)
+                                price = game_data.get("price", 0)
                                 price_display = format_price_by_region(price, region, discount)
 
                                 # Extract genres if available
@@ -354,15 +396,17 @@ async def fetch_steam_deals(region, endpoint=None, limit=20):
                                 if isinstance(genres, list):
                                     genres = ", ".join(genres)
 
-                                deals.append({
-                                    "title": game_data.get("name", "Unknown"),
-                                    "store": "Steam",
-                                    "price": price_display,
-                                    "thumbnail": f"https://cdn.akamai.steamstatic.com/steam/apps/{app_id}/header.jpg",
-                                    "genres": genres,
-                                    "discount_percent": discount,
-                                    "app_id": app_id
-                                })
+                                deals.append(
+                                    {
+                                        "title": game_data.get("name", "Unknown"),
+                                        "store": "Steam",
+                                        "price": price_display,
+                                        "thumbnail": f"https://cdn.akamai.steamstatic.com/steam/apps/{app_id}/header.jpg",
+                                        "genres": genres,
+                                        "discount_percent": discount,
+                                        "app_id": app_id,
+                                    }
+                                )
 
                     else:
                         # Process featuredcategories data
@@ -380,7 +424,7 @@ async def fetch_steam_deals(region, endpoint=None, limit=20):
 
 def _process_steam_featured_categories(data, region, limit):
     """Process Steam featured categories data."""
-    deals = []
+    deals: list[dict[str, Any]] = []
     categories = ["specials", "top_sellers", "new_releases"]
 
     for category in categories:
@@ -393,29 +437,29 @@ def _process_steam_featured_categories(data, region, limit):
 
         for game in items:
             # Only add if there's a discount
-            discount_percent = game.get('discount_percent', 0)
+            discount_percent = game.get("discount_percent", 0)
 
             # For specials category, we want all items
             # For other categories, only include if discounted
-            if (category == "specials" or discount_percent > 0):
+            if category == "specials" or discount_percent > 0:
                 if len(deals) >= limit:
                     break
 
                 # Get price and format according to region
-                final_price = game.get('final_price', 0)
+                final_price = game.get("final_price", 0)
 
                 # For Indonesian region, the Steam API returns prices in IDR directly
                 # Format price as seen in logs (divide by 100)
-                if region.lower() == 'id':
+                if region.lower() == "id":
                     # Format directly as IDR with division by 100
                     if discount_percent > 0:
-                        price_info = f"Diskon {discount_percent}% - Rp{int(final_price/100):,}".replace(',', '.')
+                        price_info = f"Diskon {discount_percent}% - Rp{int(final_price / 100):,}".replace(",", ".")
                     else:
-                        price_info = f"Rp{int(final_price/100):,}".replace(',', '.')
+                        price_info = f"Rp{int(final_price / 100):,}".replace(",", ".")
                 else:
                     # For non-ID regions, use the standard conversion
                     # Divide by 100 for USD and other currencies (cents to dollars)
-                    price_info = format_price_by_region(final_price/100, region, discount_percent)
+                    price_info = format_price_by_region(final_price / 100, region, discount_percent)
 
                 # Get app_id for potential additional data fetching
                 app_id = None
@@ -424,27 +468,28 @@ def _process_steam_featured_categories(data, region, limit):
 
                 # Get genres - improved handling
                 genres = "Unknown"
-                if game.get("genres"):
-                    if isinstance(game.get("genres"), list):
-                        # Extract genre descriptions from the list
-                        genre_descriptions = []
-                        for genre_obj in game.get("genres"):
-                            if isinstance(genre_obj, dict) and "description" in genre_obj:
-                                genre_descriptions.append(genre_obj["description"])
+                if game.get("genres") and isinstance(game.get("genres"), list):
+                    # Extract genre descriptions from the list
+                    genre_descriptions = []
+                    for genre_obj in game.get("genres"):
+                        if isinstance(genre_obj, dict) and "description" in genre_obj:
+                            genre_descriptions.append(genre_obj["description"])
 
-                        if genre_descriptions:
-                            genres = ", ".join(genre_descriptions)
+                    if genre_descriptions:
+                        genres = ", ".join(genre_descriptions)
 
                 # Add to deals
-                deals.append({
-                    "title": game.get("name", "Unknown"),
-                    "store": "Steam",
-                    "price": price_info,
-                    "thumbnail": game.get("large_capsule_image", ""),
-                    "genres": genres,
-                    "discount_percent": discount_percent,
-                    "app_id": app_id
-                })
+                deals.append(
+                    {
+                        "title": game.get("name", "Unknown"),
+                        "store": "Steam",
+                        "price": price_info,
+                        "thumbnail": game.get("large_capsule_image", ""),
+                        "genres": genres,
+                        "discount_percent": discount_percent,
+                        "app_id": app_id,
+                    }
+                )
 
     return deals
 
@@ -461,7 +506,7 @@ async def fetch_epic_deals(region, limit=20):
             async with session.get(url) as response:
                 if response.status == 200:
                     data = await response.json()
-                    deals = []
+                    deals: list[dict[str, Any]] = []
 
                     # Parse the Epic Games Store response
                     elements = data.get("data", {}).get("Catalog", {}).get("searchStore", {}).get("elements", [])
@@ -506,20 +551,28 @@ async def fetch_epic_deals(region, limit=20):
                                         discount_percent = int(100 - (discount_price / original_price * 100))
 
                                         # Format price according to region
-                                        if region.lower() == 'id':
+                                        if region.lower() == "id":
                                             # Convert to IDR (prices are in cents, so divide by 100 first)
-                                            price_info = f"Diskon {discount_percent}% - Rp{int(discount_price/100 * DEFAULTS.USD_TO_IDR_RATE):,}".replace(',', '.')
+                                            price_info = f"Diskon {discount_percent}% - Rp{int(discount_price / 100 * DEFAULTS.USD_TO_IDR_RATE):,}".replace(
+                                                ",", "."
+                                            )
                                         else:
                                             # For non-ID regions, use the standard conversion (divide by 100 for USD)
-                                            price_info = format_price_by_region(discount_price/100, region, discount_percent)
+                                            price_info = format_price_by_region(
+                                                discount_price / 100, region, discount_percent
+                                            )
 
                                         is_discounted = True
                                     else:
                                         # Not discounted, show regular price
-                                        if region.lower() == 'id':
-                                            price_info = f"Rp{int(original_price/100 * DEFAULTS.USD_TO_IDR_RATE):,}".replace(',', '.')
+                                        if region.lower() == "id":
+                                            price_info = (
+                                                f"Rp{int(original_price / 100 * DEFAULTS.USD_TO_IDR_RATE):,}".replace(
+                                                    ",", "."
+                                                )
+                                            )
                                         else:
-                                            price_info = format_price_by_region(original_price/100, region)
+                                            price_info = format_price_by_region(original_price / 100, region)
 
                         # Skip if not discounted
                         if not is_discounted:
@@ -537,14 +590,16 @@ async def fetch_epic_deals(region, limit=20):
                         if not genres:
                             genres = "Unknown"
 
-                        deals.append({
-                            "title": title,
-                            "store": "Epic Games",
-                            "price": price_info,
-                            "thumbnail": thumbnail,
-                            "genres": genres,
-                            "discount_percent": discount_percent
-                        })
+                        deals.append(
+                            {
+                                "title": title,
+                                "store": "Epic Games",
+                                "price": price_info,
+                                "thumbnail": thumbnail,
+                                "genres": genres,
+                                "discount_percent": discount_percent,
+                            }
+                        )
 
                     logger.info(f"✅ Retrieved {len(deals)} deals from Epic Games")
                     return deals
@@ -567,4 +622,3 @@ async def fetch_gog_deals(region, limit=20):
     deals = await client.fetch_deals(region=region, limit=limit)
     logger.info(f"✅ Fetched {len(deals)} deals from GOG")
     return deals
-

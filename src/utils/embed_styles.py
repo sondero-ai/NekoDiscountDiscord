@@ -4,11 +4,12 @@ Discord embed styling utilities.
 This module provides standardized embed creation functions with consistent styling.
 All colors and emojis are imported from the constants module.
 """
+
 import discord
 
 # Import colors and emojis from constants module
 from src.constants.colors import EmbedColors
-from src.constants.emojis import Emojis, DIVIDER
+from src.constants.emojis import DIVIDER, Emojis
 
 # Create Discord Color objects from constants
 DISCORD_BLURPLE = discord.Color.from_rgb(*EmbedColors.BLURPLE)
@@ -39,11 +40,7 @@ def create_embed(title, description, color=None, footer_text=None):
     if color is None:
         color = DISCORD_BLURPLE
 
-    embed = discord.Embed(
-        title=title,
-        description=f"{description}\n\n{DIVIDER}",
-        color=color
-    )
+    embed = discord.Embed(title=title, description=f"{description}\n\n{DIVIDER}", color=color)
 
     if footer_text:
         embed.set_footer(text=footer_text, icon_url=BOT_ICON_URL)
@@ -53,43 +50,23 @@ def create_embed(title, description, color=None, footer_text=None):
 
 def success_embed(title, description, footer_text=None):
     """Create a success-styled embed"""
-    return create_embed(
-        f"{Emojis.SUCCESS} {title}",
-        description,
-        DISCORD_GREEN,
-        footer_text
-    )
+    return create_embed(f"{Emojis.SUCCESS} {title}", description, DISCORD_GREEN, footer_text)
 
 
 def error_embed(title, description, footer_text=None):
     """Create an error-styled embed"""
-    return create_embed(
-        f"{Emojis.ERROR} {title}",
-        description,
-        DISCORD_RED,
-        footer_text
-    )
+    return create_embed(f"{Emojis.ERROR} {title}", description, DISCORD_RED, footer_text)
 
 
 def warning_embed(title, description, footer_text=None):
     """Create a warning-styled embed"""
-    return create_embed(
-        f"{Emojis.WARNING} {title}",
-        description,
-        DISCORD_YELLOW,
-        footer_text
-    )
+    return create_embed(f"{Emojis.WARNING} {title}", description, DISCORD_YELLOW, footer_text)
 
 
 def info_embed(title, description, footer_text=None):
     """Create an info-styled embed"""
     info_color = discord.Color.from_rgb(*EmbedColors.INFO)
-    return create_embed(
-        f"{Emojis.INFO} {title}",
-        description,
-        info_color,
-        footer_text
-    )
+    return create_embed(f"{Emojis.INFO} {title}", description, info_color, footer_text)
 
 
 def store_embed(title, description, store_name, footer_text=None):
@@ -109,12 +86,7 @@ def store_embed(title, description, store_name, footer_text=None):
     store_emoji = Emojis.get_store_emoji(store_name)
     color = discord.Color.from_rgb(*store_color)
 
-    return create_embed(
-        f"{store_emoji} {title}",
-        description,
-        color,
-        footer_text
-    )
+    return create_embed(f"{store_emoji} {title}", description, color, footer_text)
 
 
 def add_fields_from_dict(embed, fields_dict, inline=False):

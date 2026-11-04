@@ -31,8 +31,8 @@ Example:
     >>> # Deserialize from dictionary
     >>> deal_restored = Deal.from_dict(data)
 """
+
 from dataclasses import dataclass, field
-from typing import Optional, List
 from datetime import datetime
 
 
@@ -67,6 +67,7 @@ class Deal:
         to_dict(): Convert the deal to a dictionary for serialization.
         from_dict(data): Create a Deal instance from a dictionary.
     """
+
     title: str
     store: str
     price: str
@@ -74,7 +75,7 @@ class Deal:
     thumbnail: str = ""
     genres: str = "Unknown"
     duration: str = ""
-    app_id: Optional[str] = None
+    app_id: str | None = None
     region: str = "us"
     is_free: bool = False
     is_all_time_low: bool = False
@@ -89,10 +90,11 @@ class Deal:
             str: The emoji representing the store (e.g., "🎮" for Steam).
         """
         from src.constants.emojis import Emojis
+
         return Emojis.get_store_emoji(self.store)
 
     @property
-    def store_color(self) -> List[int]:
+    def store_color(self) -> list[int]:
         """
         Get the RGB color for this deal's store.
 

@@ -20,9 +20,9 @@ Usage:
 """
 
 from src.api.base_client import BaseAPIClient
-from src.api.steam_client import SteamClient
 from src.api.epic_client import EpicClient
 from src.api.gog_client import GogClient
+from src.api.steam_client import SteamClient
 
 __all__ = [
     "BaseAPIClient",

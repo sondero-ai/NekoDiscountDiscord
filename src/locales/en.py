@@ -21,7 +21,6 @@ MESSAGES = {
     "success.unsubscribed": "You have unsubscribed from {notification_type}.",
     "success.config_reloaded": "Configuration has been reloaded successfully",
     "success.feedback_sent": "Your feedback has been sent to the developers. Thank you!",
-
     # ============================================
     # ERROR MESSAGES
     # ============================================
@@ -44,7 +43,6 @@ MESSAGES = {
     "error.config_not_found": "Configuration file not found!",
     "error.config_invalid": "Configuration file format is invalid! Please check the JSON.",
     "error.command_not_found": "Command `/{command}` not found. Type `/help` to see available commands.",
-
     # ============================================
     # INFO MESSAGES
     # ============================================
@@ -55,7 +53,6 @@ MESSAGES = {
     "info.not_subscribed": "You are not subscribed to any notifications.",
     "info.cache_cleared": "Cache has been cleared. Your next search will fetch fresh data.",
     "info.no_feedback": "No feedback has been submitted yet.",
-
     # ============================================
     # WARNING MESSAGES
     # ============================================
@@ -63,7 +60,6 @@ MESSAGES = {
     "warning.confirm_clear": "Are you sure you want to delete all {count} games from your wishlist?",
     "warning.action_irreversible": "This action cannot be undone!",
     "warning.cancelled": "Action has been cancelled.",
-
     # ============================================
     # EMBED TITLES
     # ============================================
@@ -83,7 +79,6 @@ MESSAGES = {
     "embed.all_time_low_title": "All-Time Low Price!",
     "embed.confirm_clear_title": "Confirm Deletion",
     "embed.stats_title": "Statistics",
-
     # ============================================
     # EMBED DESCRIPTIONS
     # ============================================
@@ -94,7 +89,6 @@ MESSAGES = {
     "embed.all_time_low_desc": "This game has reached its all-time lowest price:",
     "embed.help_welcome": "Welcome to NekoDiscount Bot! Here are the available commands, grouped by category for easy use.",
     "embed.notification_desc": "Your current notification subscription status:",
-
     # ============================================
     # EMBED FIELD LABELS
     # ============================================
@@ -120,7 +114,6 @@ MESSAGES = {
     "field.parameters": "Parameters",
     "field.notes": "Notes",
     "field.info": "Info",
-
     # ============================================
     # EMBED FOOTERS
     # ============================================
@@ -135,7 +128,6 @@ MESSAGES = {
     "footer.currency_format": "Game prices will be displayed in this format",
     "footer.last_updated": "Last updated • Page {page}/{total}",
     "footer.bot_tagline": "NekoDiscount Bot • Saving is a Lifestyle",
-
     # ============================================
     # BUTTON LABELS
     # ============================================
@@ -145,7 +137,6 @@ MESSAGES = {
     "button.previous": "Previous",
     "button.first": "First",
     "button.last": "Last",
-
     # ============================================
     # NOTIFICATION TYPES
     # ============================================
@@ -153,7 +144,6 @@ MESSAGES = {
     "notification.type.wishlist": "discounts on wishlist games",
     "notification.type.all_time_low": "all-time low prices",
     "notification.type.all": "all notification types",
-
     # ============================================
     # COMMAND CATEGORIES
     # ============================================
@@ -163,7 +153,6 @@ MESSAGES = {
     "category.settings": "Settings",
     "category.notifications": "Notifications",
     "category.info": "Information & Help",
-
     # ============================================
     # COMMAND DESCRIPTIONS
     # ============================================
@@ -195,7 +184,6 @@ MESSAGES = {
     "cmd.feedback": "Send feedback or bug report to developers",
     "cmd.privacy": "Privacy policy information",
     "cmd.remove_my_data": "Delete all your personal data from the bot",
-
     # ============================================
     # MISC MESSAGES
     # ============================================

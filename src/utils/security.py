@@ -1,9 +1,13 @@
 """
 Security and privacy utility functions for NekoDiscount bot
 """
+
 import re
+
 import discord
+
 from src.utils.logger import logger
+
 
 def sanitize_input(text):
     """
@@ -23,13 +27,14 @@ def sanitize_input(text):
         text = str(text)
 
     # Remove potentially dangerous characters
-    sanitized = re.sub(r'[^\w\s\-_.,!?:;\'\"()[\]{}]', '', text)
+    sanitized = re.sub(r"[^\w\s\-_.,!?:;\'\"()[\]{}]", "", text)
 
     # Limit length
     if len(sanitized) > 1000:
         sanitized = sanitized[:1000]
 
     return sanitized
+
 
 def sanitize_search_term(term):
     """
@@ -49,13 +54,14 @@ def sanitize_search_term(term):
         term = str(term)
 
     # Allow alphanumeric, spaces, and some special characters
-    sanitized = re.sub(r'[^\w\s\-_.,!?:;]', '', term)
+    sanitized = re.sub(r"[^\w\s\-_.,!?:;]", "", term)
 
     # Limit length
     if len(sanitized) > 100:
         sanitized = sanitized[:100]
 
     return sanitized
+
 
 async def check_permissions(user_or_interaction, permission=None):
     """
@@ -72,6 +78,7 @@ async def check_permissions(user_or_interaction, permission=None):
     if isinstance(user_or_interaction, (int, str)):
         # For now, check against admin list in config
         from src.utils.config_manager import config_manager
+
         admin_ids = config_manager.config.get("ADMIN_IDS", [])
         return str(user_or_interaction) in [str(id) for id in admin_ids]
 
@@ -93,10 +100,8 @@ async def check_permissions(user_or_interaction, permission=None):
         return False
 
     # Check for specific permission if provided
-    if permission and not getattr(interaction.user.guild_permissions, permission, False):
-        return False
+    return not (permission and not getattr(interaction.user.guild_permissions, permission, False))
 
-    return True
 
 async def send_permission_error(interaction):
     """
@@ -108,7 +113,7 @@ async def send_permission_error(interaction):
     embed = discord.Embed(
         title="❌ Izin Ditolak",
         description="Kamu tidak memiliki izin untuk menjalankan perintah ini.",
-        color=discord.Color.red()
+        color=discord.Color.red(),
     )
 
     if interaction.response.is_done():
@@ -117,6 +122,7 @@ async def send_permission_error(interaction):
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     logger.warning(f"⚠️ User {interaction.user.id} attempted to use a restricted command without permission")
+
 
 # Privacy policy text
 PRIVACY_NOTICE = """

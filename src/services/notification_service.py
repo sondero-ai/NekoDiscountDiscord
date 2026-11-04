@@ -1,17 +1,21 @@
-import discord
 import asyncio
 import datetime
-from typing import List, Dict, Any, Union
-from src.utils.logger import logger
-from src.utils.config_manager import config_manager
+from collections.abc import Sequence
+from typing import Any
+
+import discord
+
+from src.constants.colors import EmbedColors
+from src.constants.defaults import DEFAULTS
+from src.constants.emojis import Emojis
+from src.locales import get_message
+from src.models.deal import Deal
 from src.services.fetch_deals import fetch_deals
 from src.services.fetch_free_games import fetch_free_games
 from src.services.price_history import get_price_history, is_all_time_low
-from src.constants.emojis import Emojis
-from src.constants.colors import EmbedColors
-from src.constants.defaults import DEFAULTS
-from src.locales import get_message
-from src.models.deal import Deal
+from src.utils.config_manager import config_manager
+from src.utils.logger import logger
+
 
 class NotificationService:
     """Service for managing and sending various types of notifications to users"""
@@ -60,11 +64,7 @@ class NotificationService:
 
             # Initialize user if not exists
             if user_id not in self.subscribed_users:
-                self.subscribed_users[user_id] = {
-                    "channel_id": channel_id,
-                    "region": region,
-                    "types": []
-                }
+                self.subscribed_users[user_id] = {"channel_id": channel_id, "region": region, "types": []}
 
             # Add notification type if not already subscribed
             if notification_type == "all":
@@ -126,7 +126,7 @@ class NotificationService:
         """Check for new free games and send notifications to subscribed users"""
         try:
             # Get all regions to check (unique regions from all users)
-            regions = set(user_data.get("region", "us") for user_data in self.subscribed_users.values())
+            regions = {user_data.get("region", "us") for user_data in self.subscribed_users.values()}
 
             for region in regions:
                 # Fetch free games
@@ -137,11 +137,10 @@ class NotificationService:
                     continue
 
                 # Get set of current free game titles
-                current_free_game_titles = set(game.get("title", "") for game in free_games)
+                current_free_game_titles = {game.get("title", "") for game in free_games}
 
                 # Find new free games (not in previous check)
-                new_free_games = [game for game in free_games
-                                  if game.get("title", "") not in self.prev_free_games]
+                new_free_games = [game for game in free_games if game.get("title", "") not in self.prev_free_games]
 
                 if new_free_games:
                     logger.info(f"✅ Found {len(new_free_games)} new free games for region {region}")
@@ -200,7 +199,9 @@ class NotificationService:
 
                             # Fetch current price data
                             try:
-                                deals = await fetch_deals(region, store_filter=game_store, search_term=game_title, limit=5)
+                                deals = await fetch_deals(
+                                    region, store_filter=game_store, search_term=game_title, limit=5
+                                )
 
                                 # Check for matches
                                 for deal in deals:
@@ -210,14 +211,18 @@ class NotificationService:
 
                                         if has_discount:
                                             # Send notification
-                                            notification_sent = await self.send_wishlist_discount_notification(user_id, deal)
+                                            notification_sent = await self.send_wishlist_discount_notification(
+                                                user_id, deal
+                                            )
 
                                             if notification_sent:
                                                 # Update notification timestamp
                                                 if user_id not in self.wishlist_notified:
                                                     self.wishlist_notified[user_id] = {}
                                                 self.wishlist_notified[user_id][game_title] = now
-                                                logger.info(f"✅ Updated notification timestamp for {game_title} for user {user_id}")
+                                                logger.info(
+                                                    f"✅ Updated notification timestamp for {game_title} for user {user_id}"
+                                                )
 
                                             # Only notify once per game
                                             break
@@ -236,13 +241,14 @@ class NotificationService:
         except Exception as e:
             logger.error(f"❌ Error checking wishlist discounts: {str(e)}")
             import traceback
+
             logger.error(f"❌ Traceback: {traceback.format_exc()}")
 
     async def check_all_time_low_prices(self):
         """Check for games that have reached all-time low prices"""
         try:
             # Get all regions to check
-            regions = set(user_data.get("region", "us") for user_data in self.subscribed_users.values())
+            regions = {user_data.get("region", "us") for user_data in self.subscribed_users.values()}
 
             for region in regions:
                 # Get discounted games
@@ -264,8 +270,7 @@ class NotificationService:
 
                         # Send notifications to users in this region subscribed to all-time low notifications
                         for user_id, user_data in self.subscribed_users.items():
-                            if (user_data.get("region") == region and
-                                "all_time_low" in user_data.get("types", [])):
+                            if user_data.get("region") == region and "all_time_low" in user_data.get("types", []):
                                 await self.send_all_time_low_notification(user_id, deal, price_history)
 
                         # Mark as notified
@@ -280,7 +285,7 @@ class NotificationService:
         except Exception as e:
             logger.error(f"❌ Error checking all-time low prices: {e}")
 
-    async def send_free_games_notification(self, user_id: str, free_games: List[Union[Dict[str, Any], Deal]]):
+    async def send_free_games_notification(self, user_id: str, free_games: Sequence[dict[str, Any] | Deal]):
         """
         Send notification about new free games
 
@@ -304,9 +309,9 @@ class NotificationService:
             # Create embed using locales
             embed = discord.Embed(
                 title=f"{Emojis.FREE} {get_message('embed.free_games_title', lang)}",
-                description=get_message('embed.free_games_desc', lang, count=len(free_games)),
-                color=EmbedColors.SUCCESS,
-                timestamp=datetime.datetime.now()
+                description=get_message("embed.free_games_desc", lang, count=len(free_games)),
+                color=discord.Color.from_rgb(*EmbedColors.SUCCESS),
+                timestamp=datetime.datetime.now(),
             )
 
             # Add games to embed
@@ -315,13 +320,13 @@ class NotificationService:
                 if isinstance(game, Deal):
                     game_title = game.title
                     game_store = game.store
-                    duration = game.duration or get_message('misc.limited_time', lang)
+                    duration = game.duration or get_message("misc.limited_time", lang)
                     original_price = game.price if not game.is_free else None
                     _ = game.thumbnail  # thumbnail available but not used in embed
                 else:
-                    game_title = game.get("title", get_message('misc.unknown', lang))
-                    game_store = game.get("store", get_message('misc.unknown', lang))
-                    duration = game.get("duration", get_message('misc.limited_time', lang))
+                    game_title = game.get("title", get_message("misc.unknown", lang))
+                    game_store = game.get("store", get_message("misc.unknown", lang))
+                    duration = game.get("duration", get_message("misc.limited_time", lang))
                     original_price = game.get("original_price")
                     _ = game.get("thumbnail")  # thumbnail available but not used in embed
 
@@ -331,16 +336,10 @@ class NotificationService:
                 if original_price:
                     value += f"> {Emojis.PRICE} **{get_message('field.original_price', lang)}**: {original_price}\n"
 
-                embed.add_field(
-                    name=f"__**{game_title}**__",
-                    value=value,
-                    inline=False
-                )
+                embed.add_field(name=f"__**{game_title}**__", value=value, inline=False)
 
             # Add footer using locales
-            embed.set_footer(
-                text=get_message('footer.notification_free', lang)
-            )
+            embed.set_footer(text=get_message("footer.notification_free", lang))
 
             # Set thumbnail if available
             first_game = free_games[0] if free_games else None
@@ -359,7 +358,7 @@ class NotificationService:
         except Exception as e:
             logger.error(f"❌ Error sending free games notification: {e}")
 
-    async def send_wishlist_discount_notification(self, user_id: str, deal: Union[Dict[str, Any], Deal]):
+    async def send_wishlist_discount_notification(self, user_id: str, deal: dict[str, Any] | Deal):
         """
         Send notification about discount on wishlist item
 
@@ -401,19 +400,19 @@ class NotificationService:
                 _ = deal.discount_percent  # available for future use
                 genres = deal.genres
             else:
-                game_title = deal.get("title", get_message('misc.unknown', lang))
+                game_title = deal.get("title", get_message("misc.unknown", lang))
                 game_thumbnail = deal.get("thumbnail", "")
-                game_store = deal.get("store", get_message('misc.unknown', lang))
-                game_price = deal.get("price", get_message('misc.unknown', lang))
+                game_store = deal.get("store", get_message("misc.unknown", lang))
+                game_price = deal.get("price", get_message("misc.unknown", lang))
                 _ = deal.get("discount_percent", 0)  # available for future use
-                genres = deal.get("genres")
+                genres = deal.get("genres", get_message("misc.unknown", lang))
 
             # Create embed using locales
             embed = discord.Embed(
                 title=f"{Emojis.PRICE} {get_message('embed.wishlist_discount_title', lang)}",
-                description=get_message('embed.wishlist_discount_desc', lang),
-                color=EmbedColors.SUCCESS,
-                timestamp=datetime.datetime.now()
+                description=get_message("embed.wishlist_discount_desc", lang),
+                color=discord.Color.from_rgb(*EmbedColors.SUCCESS),
+                timestamp=datetime.datetime.now(),
             )
 
             # Create field value
@@ -424,16 +423,10 @@ class NotificationService:
             if genres:
                 value += f"> 🏷️ **{get_message('field.genre', lang)}**: {genres}\n"
 
-            embed.add_field(
-                name=f"__**{game_title}**__",
-                value=value,
-                inline=False
-            )
+            embed.add_field(name=f"__**{game_title}**__", value=value, inline=False)
 
             # Add footer using locales
-            embed.set_footer(
-                text=get_message('footer.notification_wishlist', lang)
-            )
+            embed.set_footer(text=get_message("footer.notification_wishlist", lang))
 
             # Set thumbnail if available
             if game_thumbnail:
@@ -457,10 +450,13 @@ class NotificationService:
         except Exception as e:
             logger.error(f"❌ Error preparing wishlist discount notification: {e}")
             import traceback
+
             logger.error(f"❌ Traceback: {traceback.format_exc()}")
             return False
 
-    async def send_all_time_low_notification(self, user_id: str, deal: Union[Dict[str, Any], Deal], price_history: List[Dict[str, Any]]):
+    async def send_all_time_low_notification(
+        self, user_id: str, deal: dict[str, Any] | Deal, price_history: list[dict[str, Any]]
+    ):
         """
         Send notification about all-time low price
 
@@ -491,26 +487,26 @@ class NotificationService:
                 genres = deal.genres
                 thumbnail = deal.thumbnail
             else:
-                game_title = deal.get("title", get_message('misc.unknown', lang))
-                game_store = deal.get("store", get_message('misc.unknown', lang))
-                game_price = deal.get("price", get_message('misc.unknown', lang))
-                duration = deal.get("duration")
-                genres = deal.get("genres")
-                thumbnail = deal.get("thumbnail")
+                game_title = deal.get("title", get_message("misc.unknown", lang))
+                game_store = deal.get("store", get_message("misc.unknown", lang))
+                game_price = deal.get("price", get_message("misc.unknown", lang))
+                duration = deal.get("duration", "")
+                genres = deal.get("genres", get_message("misc.unknown", lang))
+                thumbnail = deal.get("thumbnail", "")
 
             # Create embed using locales
             embed = discord.Embed(
                 title=f"{Emojis.DISCOUNT} {get_message('embed.all_time_low_title', lang)}",
-                description=get_message('embed.all_time_low_desc', lang),
-                color=EmbedColors.ERROR,  # Red for urgency
-                timestamp=datetime.datetime.now()
+                description=get_message("embed.all_time_low_desc", lang),
+                color=discord.Color.from_rgb(*EmbedColors.ERROR),  # Red for urgency
+                timestamp=datetime.datetime.now(),
             )
 
             # Calculate previous lowest price
             prev_lowest = None
             for price_point in price_history:
-                if prev_lowest is None or price_point.get("price", float('inf')) < prev_lowest:
-                    prev_lowest = price_point.get("price", float('inf'))
+                if prev_lowest is None or price_point.get("price", float("inf")) < prev_lowest:
+                    prev_lowest = price_point.get("price", float("inf"))
 
             value = f"> {Emojis.STORE} **{get_message('field.store', lang)}**: {game_store}\n"
             value += f"> {Emojis.PRICE} **{get_message('field.current_price', lang)}**: {game_price}\n"
@@ -524,16 +520,10 @@ class NotificationService:
             if genres:
                 value += f"> 🏷️ **{get_message('field.genre', lang)}**: {genres}\n"
 
-            embed.add_field(
-                name=f"__**{game_title}**__",
-                value=value,
-                inline=False
-            )
+            embed.add_field(name=f"__**{game_title}**__", value=value, inline=False)
 
             # Add footer using locales
-            embed.set_footer(
-                text=get_message('footer.notification_all_time_low', lang)
-            )
+            embed.set_footer(text=get_message("footer.notification_all_time_low", lang))
 
             # Set thumbnail if available
             if thumbnail:
@@ -549,10 +539,11 @@ class NotificationService:
         except Exception as e:
             logger.error(f"❌ Error sending all-time low notification: {e}")
 
-    def _get_user_wishlist(self, user_id: str) -> List[Dict[str, Any]]:
+    def _get_user_wishlist(self, user_id: str) -> list[dict[str, Any]]:
         """Get a user's wishlist with error handling"""
         try:
             from src.services.wishlist import wishlist_manager
+
             return wishlist_manager.get_wishlist(user_id)
         except ImportError:
             logger.error(f"❌ Error getting wishlist for user {user_id}: Cannot import wishlist_manager")
@@ -561,47 +552,49 @@ class NotificationService:
             logger.error(f"❌ Error getting wishlist for user {user_id}: {e}")
             return []
 
-    def _has_discount(self, deal: Dict[str, Any]) -> bool:
+    def _has_discount(self, deal: dict[str, Any]) -> bool:
         """Check if a deal has a discount"""
         price_text = deal.get("price", "").lower()
-        return any(["diskon" in price_text,
-                   "discount" in price_text,
-                   "%" in price_text,
-                   "off" in price_text])
+        return any(["diskon" in price_text, "discount" in price_text, "%" in price_text, "off" in price_text])
+
 
 # Global notification service instance
-notification_service = None
+notification_service: NotificationService | None = None
 
-def setup(bot):
-    """Set up the notification service"""
+
+async def start_notification_service(bot: discord.Client) -> asyncio.Task[None]:
+    """Create the notification service and start its periodic check loop."""
     global notification_service
     notification_service = NotificationService(bot)
-
-    # Schedule periodic checks
-    schedule_notification_checks(bot)
-
     logger.info("✅ Notification service initialized")
+    return asyncio.create_task(_notification_check_loop())
 
-def schedule_notification_checks(bot):
-    """Schedule periodic notification checks"""
-    async def schedule_tasks():
+
+def stop_notification_service(task: asyncio.Task[None] | None) -> None:
+    """Cancel the periodic notification check loop."""
+    if task is not None:
+        task.cancel()
+
+
+async def _notification_check_loop() -> None:
+    """Run the notification checks on a fixed interval."""
+    try:
         while True:
             try:
-                # Check for free games every N hours (from DEFAULTS)
-                await notification_service.check_free_games()
-
-                # Check for wishlist discounts every 12 hours
-                await notification_service.check_wishlist_discounts()
-
-                # Check for all-time low prices every 6 hours
-                await notification_service.check_all_time_low_prices()
+                if notification_service is not None:
+                    # Check for free games, wishlist discounts and all-time lows
+                    await notification_service.check_free_games()
+                    await notification_service.check_wishlist_discounts()
+                    await notification_service.check_all_time_low_prices()
 
                 # Wait before next check (use DEFAULTS for interval)
                 interval_hours = DEFAULTS.NOTIFICATION_CHECK_INTERVAL_HOURS
                 await asyncio.sleep(interval_hours * 60 * 60)
+            except asyncio.CancelledError:
+                raise
             except Exception as e:
                 logger.error(f"❌ Error in notification check schedule: {e}")
                 await asyncio.sleep(30 * 60)  # Wait 30 minutes on error
-
-    # Start the task
-    bot.loop.create_task(schedule_tasks())
+    except asyncio.CancelledError:
+        logger.info("⏹️ Notification check loop dihentikan")
+        raise

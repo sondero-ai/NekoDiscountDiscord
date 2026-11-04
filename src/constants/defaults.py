@@ -25,6 +25,7 @@ Example Usage:
     >>> # Get command cooldown
     >>> cooldown = COMMAND_COOLDOWNS.get("diskon", COMMAND_COOLDOWNS["default"])
 """
+
 from dataclasses import dataclass
 
 

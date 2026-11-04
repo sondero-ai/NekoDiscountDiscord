@@ -1,14 +1,16 @@
-import logging
-import sys
-from datetime import datetime
-import os
 import asyncio
-import discord
-import colorlog
+import logging
+import os
+import sys
 import traceback
+from datetime import datetime
+
+import colorlog
+import discord
 
 # Create logs directory if it doesn't exist
-os.makedirs('logs', exist_ok=True)
+os.makedirs("logs", exist_ok=True)
+
 
 class DiscordLogHandler(logging.Handler):
     """Custom logging handler to send logs to a Discord channel"""
@@ -17,7 +19,7 @@ class DiscordLogHandler(logging.Handler):
         super().__init__()
         self.bot = bot
         self.channel_id = channel_id
-        self.queue = asyncio.Queue()
+        self.queue: asyncio.Queue[str] = asyncio.Queue()
         self.task = None
         self.level = logging.WARNING  # Only send WARNING and above to Discord
 
@@ -41,10 +43,7 @@ class DiscordLogHandler(logging.Handler):
 
         if self.bot is not None and self.channel_id is not None:
             # Put the message in the queue for async processing
-            asyncio.run_coroutine_threadsafe(
-                self.queue.put(message),
-                self.bot.loop
-            )
+            asyncio.run_coroutine_threadsafe(self.queue.put(message), self.bot.loop)
 
     async def _process_queue(self):
         """Process the queue of log messages"""
@@ -62,13 +61,16 @@ class DiscordLogHandler(logging.Handler):
                         continue
 
                 # Create embed for the log message
-                color = discord.Color.red() if "[ERROR]" in message else discord.Color.gold() if "[WARNING]" in message else discord.Color.blue()
+                color = (
+                    discord.Color.red()
+                    if "[ERROR]" in message
+                    else discord.Color.gold()
+                    if "[WARNING]" in message
+                    else discord.Color.blue()
+                )
 
                 embed = discord.Embed(
-                    title="📝 Bot Log",
-                    description=f"```{message}```",
-                    color=color,
-                    timestamp=datetime.now()
+                    title="📝 Bot Log", description=f"```{message}```", color=color, timestamp=datetime.now()
                 )
 
                 # Send the message
@@ -79,6 +81,7 @@ class DiscordLogHandler(logging.Handler):
                 traceback.print_exc()
             finally:
                 self.queue.task_done()
+
 
 # Create the Discord handler (will be set up later)
 discord_handler = DiscordLogHandler()
@@ -94,23 +97,22 @@ console_handler.setLevel(logging.INFO)
 # Create colored formatter
 color_formatter = colorlog.ColoredFormatter(
     "%(log_color)s%(asctime)s [%(levelname)s] %(message)s",
-    datefmt='%Y-%m-%d %H:%M:%S',
+    datefmt="%Y-%m-%d %H:%M:%S",
     log_colors={
-        'DEBUG': 'cyan',
-        'INFO': 'green',
-        'WARNING': 'yellow',
-        'ERROR': 'red',
-        'CRITICAL': 'red,bg_white',
-    }
+        "DEBUG": "cyan",
+        "INFO": "green",
+        "WARNING": "yellow",
+        "ERROR": "red",
+        "CRITICAL": "red,bg_white",
+    },
 )
 
 # Create file handler
-file_handler = logging.FileHandler('logs/bot.log', encoding='utf-8')
+file_handler = logging.FileHandler("logs/bot.log", encoding="utf-8")
 file_handler.setLevel(logging.INFO)
 
 # Create formatters
-file_formatter = logging.Formatter('%(asctime)s [%(levelname)s] %(message)s',
-                                 datefmt='%Y-%m-%d %H:%M:%S')
+file_formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
 
 # Set formatters
 console_handler.setFormatter(color_formatter)
@@ -126,6 +128,7 @@ logger.addHandler(discord_handler)
 logger.info("🚀 Bot NekoDiscount sedang memulai...")
 logger.info("📝 Log akan disimpan di logs/bot.log")
 
+
 def setup_discord_logging(bot, channel_id):
     """
     Set up Discord channel logging
@@ -138,9 +141,11 @@ def setup_discord_logging(bot, channel_id):
     discord_handler.set_channel(channel_id)
     logger.info(f"📢 Discord logging set up for channel ID {channel_id}")
 
+
 def setup_logger():
     """Setup and configure the logger for the application."""
     return logger
+
 
 # Create the logger instance
 logger = setup_logger()

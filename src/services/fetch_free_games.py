@@ -1,8 +1,10 @@
-from typing import List, Dict, Any
-from src.utils.logger import logger
-from src.services.fetch_deals import fetch_deals
+from typing import Any
 
-async def fetch_free_games(region: str = "us", limit: int = 20) -> List[Dict[str, Any]]:
+from src.services.fetch_deals import fetch_deals
+from src.utils.logger import logger
+
+
+async def fetch_free_games(region: str = "us", limit: int = 20) -> list[dict[str, Any]]:
     """
     Fetch currently free games from all stores
 
@@ -25,10 +27,7 @@ async def fetch_free_games(region: str = "us", limit: int = 20) -> List[Dict[str
             price = str(deal.get("price", "")).lower()
 
             # Check if the game is free
-            if any(["free" in price,
-                   "gratis" in price,
-                   "100% off" in price,
-                   price == "0"]):
+            if any(["free" in price, "gratis" in price, "100% off" in price, price == "0"]):
                 free_games.append(deal)
 
         # Sort by store name and limit results
@@ -42,7 +41,8 @@ async def fetch_free_games(region: str = "us", limit: int = 20) -> List[Dict[str
         logger.error(f"❌ Error fetching free games: {e}")
         return []
 
-async def fetch_store_free_games(store: str, region: str = "us", limit: int = 10) -> List[Dict[str, Any]]:
+
+async def fetch_store_free_games(store: str, region: str = "us", limit: int = 10) -> list[dict[str, Any]]:
     """
     Fetch free games from a specific store
 
@@ -66,10 +66,7 @@ async def fetch_store_free_games(store: str, region: str = "us", limit: int = 10
             price = str(deal.get("price", "")).lower()
 
             # Check if the game is free
-            if any(["free" in price,
-                   "gratis" in price,
-                   "100% off" in price,
-                   price == "0"]):
+            if any(["free" in price, "gratis" in price, "100% off" in price, price == "0"]):
                 free_games.append(deal)
 
         logger.info(f"✅ Found {len(free_games)} free games from {store} for region {region}")

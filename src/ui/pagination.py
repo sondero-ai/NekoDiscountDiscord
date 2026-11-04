@@ -1,6 +1,7 @@
 import discord
 from discord.ui import Button, View
 
+
 class PaginationView(View):
     """Pagination view for navigating through multiple embeds"""
 
@@ -9,6 +10,7 @@ class PaginationView(View):
         self.embeds = embeds
         self.current_page = 0
         self.total_pages = len(embeds)
+        self.message: discord.Message | None = None
 
         # Update the buttons status (first page has no prev)
         self.update_buttons()
@@ -16,10 +18,12 @@ class PaginationView(View):
     def update_buttons(self):
         """Enable/disable buttons based on current page"""
         for item in self.children:
+            if not isinstance(item, Button):
+                continue
             if item.custom_id == "prev":
-                item.disabled = (self.current_page == 0)
+                item.disabled = self.current_page == 0
             elif item.custom_id == "next":
-                item.disabled = (self.current_page == self.total_pages - 1)
+                item.disabled = self.current_page == self.total_pages - 1
 
     @discord.ui.button(label="◀️ Previous", style=discord.ButtonStyle.secondary, custom_id="prev")
     async def previous_button(self, interaction: discord.Interaction, button: Button):
@@ -45,7 +49,8 @@ class PaginationView(View):
         """Disable buttons when the view times out"""
         # Remove buttons when the view times out
         for item in self.children:
-            item.disabled = True
+            if isinstance(item, Button):
+                item.disabled = True
 
         # Try to update the message with disabled buttons
         try:

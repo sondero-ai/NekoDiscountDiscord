@@ -8,6 +8,7 @@ answers HTTP 400, which silently produced zero GOG deals.
 The catalog endpoint returns prices already formatted for the requested
 currency, so no FX conversion happens here.
 """
+
 from typing import Any
 
 from src.api.base_client import BaseAPIClient

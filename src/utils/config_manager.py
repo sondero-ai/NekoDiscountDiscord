@@ -1,11 +1,15 @@
 import json
 import os
+from typing import Any
+
 from dotenv import load_dotenv
-from src.utils.logger import logger
+
 from src.constants.defaults import DEFAULTS
+from src.utils.logger import logger
 
 # Load environment variables
 load_dotenv()
+
 
 class ConfigManager:
     def __init__(self):
@@ -33,11 +37,11 @@ class ConfigManager:
             with open("config.json") as f:
                 return json.load(f)
         except FileNotFoundError:
-            default_config = {
+            default_config: dict[str, Any] = {
                 "DISCORD_TOKEN": os.getenv("DISCORD_TOKEN"),
                 "CHANNEL_ID": [],
                 "MIN_DISCOUNT": DEFAULTS.MIN_DISCOUNT,
-                "SCAN_LIMIT": DEFAULTS.MAX_SCAN_LIMIT
+                "SCAN_LIMIT": DEFAULTS.MAX_SCAN_LIMIT,
             }
             with open("config.json", "w") as f:
                 json.dump(default_config, f, indent=2)
@@ -49,7 +53,7 @@ class ConfigManager:
             with open("user_settings.json") as f:
                 return json.load(f)
         except FileNotFoundError:
-            default_settings = {}
+            default_settings: dict[str, Any] = {}
             with open("user_settings.json", "w") as f:
                 json.dump(default_settings, f, indent=2)
             return default_settings
@@ -60,7 +64,7 @@ class ConfigManager:
             with open("global_settings.json") as f:
                 return json.load(f)
         except FileNotFoundError:
-            default_settings = {}
+            default_settings: dict[str, Any] = {}
             with open("global_settings.json", "w") as f:
                 json.dump(default_settings, f, indent=2)
             return default_settings
@@ -192,6 +196,7 @@ class ConfigManager:
         self.global_settings[key] = value
         self.save_global_settings()
         return True
+
 
 # Create a singleton instance
 config_manager = ConfigManager()

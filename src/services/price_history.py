@@ -1,11 +1,13 @@
+import datetime
 import json
 import os
-import datetime
-from typing import Dict, List, Any
+from typing import Any
+
 from src.utils.logger import logger
 
 # File to store price history data
 PRICE_HISTORY_FILE = "data/price_history.json"
+
 
 class PriceHistoryManager:
     """Manager for tracking and analyzing price history of games"""
@@ -18,7 +20,7 @@ class PriceHistoryManager:
         """Load price history from file"""
         try:
             if os.path.exists(PRICE_HISTORY_FILE):
-                with open(PRICE_HISTORY_FILE, 'r', encoding='utf-8') as f:
+                with open(PRICE_HISTORY_FILE, encoding="utf-8") as f:
                     self.price_history = json.load(f)
                 logger.info(f"✅ Loaded price history for {len(self.price_history)} regions")
             else:
@@ -36,13 +38,13 @@ class PriceHistoryManager:
             # Create directory if it doesn't exist
             os.makedirs(os.path.dirname(PRICE_HISTORY_FILE), exist_ok=True)
 
-            with open(PRICE_HISTORY_FILE, 'w', encoding='utf-8') as f:
+            with open(PRICE_HISTORY_FILE, "w", encoding="utf-8") as f:
                 json.dump(self.price_history, f, ensure_ascii=False, indent=2)
             logger.info("✅ Saved price history")
         except Exception as e:
             logger.error(f"❌ Error saving price history: {e}")
 
-    def add_price_point(self, game_title: str, store: str, region: str, price_data: Dict[str, Any]):
+    def add_price_point(self, game_title: str, store: str, region: str, price_data: dict[str, Any]):
         """
         Add a price point to the history
 
@@ -73,7 +75,7 @@ class PriceHistoryManager:
                 "date": datetime.datetime.now().isoformat(),
                 "discount": discount,
                 "currency": price_data.get("currency", "USD"),
-                "is_free": self._is_free(price_data.get("price", ""))
+                "is_free": self._is_free(price_data.get("price", "")),
             }
 
             # Add to history
@@ -92,7 +94,7 @@ class PriceHistoryManager:
             logger.error(f"❌ Error adding price point for {game_title}: {e}")
             return False
 
-    def get_price_history(self, game_title: str, store: str, region: str) -> List[Dict[str, Any]]:
+    def get_price_history(self, game_title: str, store: str, region: str) -> list[dict[str, Any]]:
         """
         Get price history for a game
 
@@ -105,9 +107,11 @@ class PriceHistoryManager:
             List of price point dictionaries, or empty list if not found
         """
         try:
-            if (region in self.price_history and
-                store in self.price_history[region] and
-                game_title in self.price_history[region][store]):
+            if (
+                region in self.price_history
+                and store in self.price_history[region]
+                and game_title in self.price_history[region][store]
+            ):
                 return self.price_history[region][store][game_title]
             return []
         except Exception as e:
@@ -140,7 +144,7 @@ class PriceHistoryManager:
                 if price_point.get("is_free", False):
                     continue
 
-                if price_point.get("price", float('inf')) <= current_price:
+                if price_point.get("price", float("inf")) <= current_price:
                     # Found a previous price that is lower or equal
                     return False
 
@@ -162,12 +166,12 @@ class PriceHistoryManager:
 
             # First, look for currency values with dot or comma as decimal separator
             # Examples: $19.99, 19,99€, Rp 299.000, etc.
-            matches = re.findall(r'[\d.,]+', price_text)
+            matches = re.findall(r"[\d.,]+", price_text)
             if matches:
                 # Get the first match and clean it up
                 price_str = matches[0]
                 # Replace comma with dot for consistent decimal handling
-                price_str = price_str.replace(',', '.')
+                price_str = price_str.replace(",", ".")
                 return float(price_str)
 
             return 0.0
@@ -182,7 +186,8 @@ class PriceHistoryManager:
 
             # Look for discount patterns like "25% OFF", "-25%", "Diskon 25%"
             import re
-            matches = re.findall(r'(\d+)%', price_text)
+
+            matches = re.findall(r"(\d+)%", price_text)
             if matches:
                 return int(matches[0])
 
@@ -196,15 +201,16 @@ class PriceHistoryManager:
             return False
 
         price_lower = price_text.lower()
-        return any(["free" in price_lower,
-                   "gratis" in price_lower,
-                   "0" == price_text.strip(),
-                   "100% off" in price_lower])
+        return any(
+            ["free" in price_lower, "gratis" in price_lower, price_text.strip() == "0", "100% off" in price_lower]
+        )
+
 
 # Global instance
 price_history_manager = PriceHistoryManager()
 
-async def add_price_point(deal: Dict[str, Any], region: str) -> bool:
+
+async def add_price_point(deal: dict[str, Any], region: str) -> bool:
     """
     Add a price point for a game deal
 
@@ -218,14 +224,10 @@ async def add_price_point(deal: Dict[str, Any], region: str) -> bool:
     if not deal or "title" not in deal or "store" not in deal:
         return False
 
-    return price_history_manager.add_price_point(
-        deal["title"],
-        deal["store"].lower(),
-        region.lower(),
-        deal
-    )
+    return price_history_manager.add_price_point(deal["title"], deal["store"].lower(), region.lower(), deal)
 
-async def get_price_history(game_title: str, store: str, region: str) -> List[Dict[str, Any]]:
+
+async def get_price_history(game_title: str, store: str, region: str) -> list[dict[str, Any]]:
     """
     Get price history for a game
 
@@ -239,7 +241,8 @@ async def get_price_history(game_title: str, store: str, region: str) -> List[Di
     """
     return price_history_manager.get_price_history(game_title, store.lower(), region.lower())
 
-async def is_all_time_low(deal: Dict[str, Any], price_history: List[Dict[str, Any]] = None) -> bool:
+
+async def is_all_time_low(deal: dict[str, Any], price_history: list[dict[str, Any]] | None = None) -> bool:
     """
     Check if a deal is at an all-time low price
 
@@ -272,7 +275,7 @@ async def is_all_time_low(deal: Dict[str, Any], price_history: List[Dict[str, An
             if price_point.get("is_free", False):
                 continue
 
-            if price_point.get("price", float('inf')) <= current_price:
+            if price_point.get("price", float("inf")) <= current_price:
                 # Found a previous price that is lower or equal
                 return False
 

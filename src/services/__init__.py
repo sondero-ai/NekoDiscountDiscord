@@ -5,9 +5,9 @@ This module provides business logic services including deal fetching,
 wishlist management, notifications, and scheduling.
 """
 
-from src.services.fetch_deals import fetch_deals, fetch_steam_deals, fetch_epic_deals, fetch_gog_deals
+from src.services.fetch_deals import fetch_deals, fetch_epic_deals, fetch_gog_deals, fetch_steam_deals
+from src.services.notification_service import NotificationService, start_notification_service
 from src.services.wishlist import WishlistManager, wishlist_manager
-from src.services.notification_service import NotificationService, setup as setup_notifications
 
 __all__ = [
     # Deal fetching
@@ -20,5 +20,5 @@ __all__ = [
     "wishlist_manager",
     # Notifications
     "NotificationService",
-    "setup_notifications",
+    "start_notification_service",
 ]

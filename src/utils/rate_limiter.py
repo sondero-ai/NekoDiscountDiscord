@@ -4,17 +4,18 @@ Rate limiter implementation to prevent abuse of commands.
 This module provides rate limiting functionality for Discord commands,
 using configurable limits from the constants module.
 """
-import time
-import discord
-from collections import defaultdict
-from typing import Tuple, List, Dict
 
-from src.utils.logger import logger
+import time
+from collections import defaultdict
+
+import discord
+
 from src.constants.defaults import (
     COMMAND_COOLDOWNS,
     GLOBAL_RATE_LIMITS,
     USER_RATE_LIMITS,
 )
+from src.utils.logger import logger
 
 
 class RateLimiter:
@@ -28,10 +29,10 @@ class RateLimiter:
     def __init__(self):
         """Initialize the rate limiter with values from constants."""
         # User-specific rate limits (command -> user_id -> last_used_times[])
-        self.user_limits: Dict[str, Dict[str, List[float]]] = defaultdict(lambda: defaultdict(list))
+        self.user_limits: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
 
         # Global rate limits (command -> last_used_times[])
-        self.global_limits: Dict[str, List[float]] = defaultdict(list)
+        self.global_limits: dict[str, list[float]] = defaultdict(list)
 
         # Load rate limit configurations from constants
         self.command_cooldowns = COMMAND_COOLDOWNS.copy()
@@ -40,7 +41,7 @@ class RateLimiter:
 
         logger.info("✅ Rate limiter initialized with values from constants")
 
-    def _clean_old_requests(self, last_used_times: List[float], seconds: int = 60) -> List[float]:
+    def _clean_old_requests(self, last_used_times: list[float], seconds: int = 60) -> list[float]:
         """
         Clean up requests older than the specified seconds.
 
@@ -90,7 +91,7 @@ class RateLimiter:
         """
         return self.global_rate_limits.get(command_name, self.global_rate_limits["default"])
 
-    async def check_rate_limit(self, command_name: str, user_id: str) -> Tuple[bool, float, int]:
+    async def check_rate_limit(self, command_name: str, user_id: str) -> tuple[bool, float, int]:
         """
         Check if a command is rate limited for a specific user.
 
@@ -110,20 +111,15 @@ class RateLimiter:
         global_limit = self.get_global_limit(command_name)
 
         # Clean up old requests
-        self.user_limits[command_name][user_id] = self._clean_old_requests(
-            self.user_limits[command_name][user_id]
-        )
-        self.global_limits[command_name] = self._clean_old_requests(
-            self.global_limits[command_name]
-        )
+        self.user_limits[command_name][user_id] = self._clean_old_requests(self.user_limits[command_name][user_id])
+        self.global_limits[command_name] = self._clean_old_requests(self.global_limits[command_name])
 
         # Check cooldown (time since last request)
         user_times = self.user_limits[command_name][user_id]
         if user_times and (time.time() - user_times[-1] < cooldown):
             wait_time = cooldown - (time.time() - user_times[-1])
             logger.warning(
-                f"⚠️ Rate limit (cooldown) hit for user {user_id} on command {command_name}. "
-                f"Wait: {wait_time:.1f}s"
+                f"⚠️ Rate limit (cooldown) hit for user {user_id} on command {command_name}. Wait: {wait_time:.1f}s"
             )
             return True, wait_time, 0
 
@@ -132,8 +128,7 @@ class RateLimiter:
             # User has hit their rate limit
             wait_time = 60 - (time.time() - user_times[0])
             logger.warning(
-                f"⚠️ Rate limit (user) hit for user {user_id} on command {command_name}. "
-                f"Wait: {wait_time:.1f}s"
+                f"⚠️ Rate limit (user) hit for user {user_id} on command {command_name}. Wait: {wait_time:.1f}s"
             )
             return True, wait_time, 0
 
@@ -142,10 +137,7 @@ class RateLimiter:
         if len(global_times) >= global_limit:
             # Global rate limit hit
             wait_time = 60 - (time.time() - global_times[0])
-            logger.warning(
-                f"⚠️ Rate limit (global) hit for command {command_name}. "
-                f"Wait: {wait_time:.1f}s"
-            )
+            logger.warning(f"⚠️ Rate limit (global) hit for command {command_name}. Wait: {wait_time:.1f}s")
             return True, wait_time, 0
 
         # Not rate limited
@@ -180,16 +172,13 @@ class RateLimiter:
 
         if is_rate_limited:
             # Format the wait time nicely
-            if wait_time < 1:
-                wait_str = f"{wait_time*1000:.0f} ms"
-            else:
-                wait_str = f"{wait_time:.1f} seconds"
+            wait_str = f"{wait_time * 1000:.0f} ms" if wait_time < 1 else f"{wait_time:.1f} seconds"
 
             # Send rate limit message
             embed = discord.Embed(
                 title="⏳ Rate Limited",
                 description=f"Mohon tunggu **{wait_str}** sebelum menggunakan command ini lagi.",
-                color=discord.Color.orange()
+                color=discord.Color.orange(),
             )
             embed.set_footer(text="Rate limit ini membantu menjaga performa bot tetap optimal")
 

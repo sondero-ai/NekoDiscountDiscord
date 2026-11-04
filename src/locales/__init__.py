@@ -28,14 +28,15 @@ Example Usage:
     >>> # Get available languages
     >>> langs = get_available_languages()  # ["en", "id"]
 """
-from typing import Dict, Any
+
+from typing import Any
 
 # Import locale modules
 from src.locales import en
 from src.locales import id as id_locale
 
 # Available locales mapping
-LOCALES: Dict[str, Dict[str, str]] = {
+LOCALES: dict[str, dict[str, str]] = {
     "en": en.MESSAGES,
     "id": id_locale.MESSAGES,
 }
