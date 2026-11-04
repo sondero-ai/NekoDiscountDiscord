@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-04
+
 ### Changed
 - **One parser per store**: store parsing now lives only in
   `src/api/{steam,epic,gog}_client.py`. The duplicated implementations in
@@ -281,3 +283,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Removed** - Removed features
 - **Fixed** - Bug fixes
 - **Security** - Security improvements
+
+## Release notes
+
+2.1.0 is the refactor release: one parser per store behind a golden gate, runtime state in
+`NEKO_DATA_DIR`, a healthcheck the watchdog can read, a SQLite cache, typed store errors,
+and no module over 350 lines. The 39 slash commands keep their names, descriptions and
+parameters.

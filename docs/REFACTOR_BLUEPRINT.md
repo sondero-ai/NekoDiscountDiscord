@@ -403,7 +403,7 @@ cog             -> no blanket except; tree.on_error handles anything unexpected
 | 4 | R3 logging/errors/healthcheck | done — healthcheck JSON valid, failing store visible, suite green |
 | 5 | R4 cache backend | done — TTL matrix green, pandas not imported at runtime |
 | 6 | R5 names and file sizes | done — no module over 350 LOC, 39 commands identical, suite green |
-| 7 | Documentation | docs match the code as merged |
+| 7 | Documentation | done — OPERATIONS/CONFIGURATION/CONTRIBUTING written, README de-duplicated, version 2.1.0 |
 
 After every gate: `sudo systemctl restart neko-discount` + journal check + smoke test
 `/status`, `/cek`, `/gratis`, `/epic`.
@@ -424,7 +424,7 @@ After every gate: `sudo systemctl restart neko-discount` + journal check + smoke
 
 ---
 
-## 9. Documentation plan (after R5)
+## 9. Documentation plan (after R5) — done
 
 1. `docs/ARCHITECTURE.md` — rewritten around the target module map, one sequence diagram for
    `/cek` (cache → clients → pipeline → embed) and one for the daily scheduler.
