@@ -14,3 +14,8 @@ wishlists.json
 feedback.json
 cache_data.xlsx
 data/
+
+# Test artifacts
+.coverage
+coverage.xml
+htmlcov/

@@ -67,9 +67,17 @@ dead unit independently of the cron job.
 - once operational, it looks at the run for the current `main` head: queued/running runs
   are left alone, a `startup_failure`/`failure` run is rerun (or re-dispatched when it has
   no jobs to rerun), up to 3 attempts;
+- a `startup_failure` run has no jobs, so it is never rerun: the watcher dispatches the
+  workflow again instead. Retries are counted in the state file (every dispatch resets the
+  run's own attempt counter, so that counter cannot bound the loop) and throttled by a
+  10-minute cooldown, with at most 3 retries;
 - it posts to Discord (webhook `Kukuru CI watcher` in `#cron-jobs`, URL in
   `/etc/neko-discount-alert.env`) only when it acts, when CI goes green, or when it gives
-  up after 3 attempts. State lives in `~/.hermes/cache/gh-ci-watch-state.json`.
+  up after 3 retries. State lives in `~/.hermes/cache/gh-ci-watch-state.json`.
+
+`CI_WATCH_GH`, `CI_WATCH_STATUS`, `CI_WATCH_STATE` and `CI_WATCH_NO_NOTIFY` override the
+gh binary, the platform status, the state file and the webhook, which is how
+`tests/test_ci_watch.py` exercises every branch without touching GitHub or Discord.
 
 ```bash
 sudo systemctl start gh-ci-watch.service     # one tick now
