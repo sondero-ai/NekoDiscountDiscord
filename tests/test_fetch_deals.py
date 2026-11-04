@@ -6,11 +6,19 @@ recordings of the real API responses.
 
 import importlib
 
+import aiohttp
 import pytest
 
+from src.api.steam_client import SteamClient
 from tests.support import sample_deals
 
 fetch_deals_module = importlib.import_module("src.services.fetch_deals")
+pipeline_module = importlib.import_module("src.services.deal_pipeline")
+
+
+def store_client(store):
+    """Zero-arg factory handing the pipeline the same fake store instance."""
+    return lambda: store
 
 
 class FakeHTTPResponse:
@@ -54,7 +62,7 @@ class FakeHTTPSession:
 
 def patch_session(monkeypatch, responses):
     session = FakeHTTPSession(responses)
-    monkeypatch.setattr(fetch_deals_module.aiohttp, "ClientSession", lambda *args, **kwargs: session)
+    monkeypatch.setattr(aiohttp, "ClientSession", lambda *args, **kwargs: session)
     return session
 
 
@@ -71,6 +79,10 @@ class FakeStore:
         if self.error is not None:
             raise self.error
         return list(self.deals)
+
+    async def fetch_deals(self, **kwargs):
+        """Client-style entry point used by the pipeline."""
+        return await self(**kwargs)
 
 
 class TestSanitizeCacheKey:
@@ -105,37 +117,37 @@ class TestGetDiscountPercentage:
 
 class TestFormatPriceByRegion:
     def test_usd(self):
-        assert fetch_deals_module.format_price_by_region(9.5, "us") == "$9.50"
+        assert SteamClient().format_price_by_region(9.5, "us") == "$9.50"
 
     def test_usd_with_discount(self):
-        assert fetch_deals_module.format_price_by_region(9.5, "us", 50) == "Diskon 50% - $9.50"
+        assert SteamClient().format_price_by_region(9.5, "us", 50) == "Diskon 50% - $9.50"
 
     def test_idr(self):
-        assert fetch_deals_module.format_price_by_region(1.0, "id").startswith("Rp")
+        assert SteamClient().format_price_by_region(1.0, "id").startswith("Rp")
 
     def test_idr_with_discount(self):
-        assert fetch_deals_module.format_price_by_region(1.0, "id", 20).startswith("Diskon 20% - Rp")
+        assert SteamClient().format_price_by_region(1.0, "id", 20).startswith("Diskon 20% - Rp")
 
     def test_jpy(self):
-        assert fetch_deals_module.format_price_by_region(2.0, "jp") == "¥280"
+        assert SteamClient().format_price_by_region(2.0, "jp") == "¥280"
 
     def test_jpy_with_discount(self):
-        assert fetch_deals_module.format_price_by_region(2.0, "JPY", 10) == "Diskon 10% - ¥280"
+        assert SteamClient().format_price_by_region(2.0, "JPY", 10) == "Diskon 10% - ¥280"
 
     def test_invalid_value_falls_back(self):
-        assert fetch_deals_module.format_price_by_region("nope", "us") == "nope"
+        assert SteamClient().format_price_by_region("nope", "us") == "nope"
 
 
 class TestApplyGenreFilter:
     def test_exact_genre_match(self):
         deals = [{"title": "A", "genres": "Action, RPG"}, {"title": "B", "genres": "Puzzle"}]
 
-        assert [deal["title"] for deal in fetch_deals_module._apply_genre_filter(deals, "rpg")] == ["A"]
+        assert [deal["title"] for deal in fetch_deals_module.apply_genre_filter(deals, "rpg")] == ["A"]
 
     def test_genre_inferred_from_title(self):
         deals = [{"title": "Space Horror Story", "genres": "Unknown"}]
 
-        result = fetch_deals_module._apply_genre_filter(deals, "horror")
+        result = fetch_deals_module.apply_genre_filter(deals, "horror")
 
         assert result[0]["genres"] == "Horror"
 
@@ -146,21 +158,21 @@ class TestApplyGenreFilter:
             {"title": "Three", "genres": "RPG"},
         ]
 
-        result = fetch_deals_module._apply_genre_filter(deals, "action adventure")
+        result = fetch_deals_module.apply_genre_filter(deals, "action adventure")
 
         assert {deal["title"] for deal in result} == {"One", "Two"}
 
     def test_title_fallback_when_genre_missing(self):
         deals = [{"title": "Cyberpunk Adventure", "genres": ""}]
 
-        result = fetch_deals_module._apply_genre_filter(deals, "cyberpunk adventure")
+        result = fetch_deals_module.apply_genre_filter(deals, "cyberpunk adventure")
 
         assert [deal["title"] for deal in result] == ["Cyberpunk Adventure"]
 
     def test_relaxed_keyword_fallback(self):
         deals = [{"title": "Zombie Survival", "genres": "Unknown"}]
 
-        result = fetch_deals_module._apply_genre_filter(deals, "zombie tactics")
+        result = fetch_deals_module.apply_genre_filter(deals, "zombie tactics")
 
         assert [deal["title"] for deal in result] == ["Zombie Survival"]
 
@@ -171,11 +183,11 @@ class TestFetchDeals:
         epic = FakeStore([{"title": "Epic Game", "store": "Epic Games", "price": "Gratis!"}])
         gog = FakeStore([{"title": "GOG Game", "store": "GOG", "price": "Diskon 40% - $5"}])
 
-        monkeypatch.setattr(fetch_deals_module, "fetch_steam_deals", steam)
-        monkeypatch.setattr(fetch_deals_module, "fetch_epic_deals", epic)
-        monkeypatch.setattr(fetch_deals_module, "fetch_gog_deals", gog)
+        monkeypatch.setattr(pipeline_module, "SteamClient", lambda store=steam: store)
+        monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=epic: store)
+        monkeypatch.setattr(pipeline_module, "GogClient", lambda store=gog: store)
 
-        deals = await fetch_deals_module.fetch_deals(region="us", limit=10)
+        deals = await pipeline_module.fetch_deals(region="us", limit=10)
 
         assert {deal["store"] for deal in deals} == {"Steam", "Epic Games", "GOG"}
         for deal in deals:
@@ -190,20 +202,22 @@ class TestFetchDeals:
 
     async def test_sorts_by_discount_and_applies_limit(self, monkeypatch):
         monkeypatch.setattr(
-            fetch_deals_module,
-            "fetch_steam_deals",
-            FakeStore(
-                [
-                    {"title": "Small", "store": "Steam", "price": "$1", "discount_percent": 10},
-                    {"title": "Huge", "store": "Steam", "price": "$1", "discount_percent": 90},
-                    {"title": "Medium", "store": "Steam", "price": "$1", "discount_percent": 50},
-                ]
+            pipeline_module,
+            "SteamClient",
+            store_client(
+                FakeStore(
+                    [
+                        {"title": "Small", "store": "Steam", "price": "$1", "discount_percent": 10},
+                        {"title": "Huge", "store": "Steam", "price": "$1", "discount_percent": 90},
+                        {"title": "Medium", "store": "Steam", "price": "$1", "discount_percent": 50},
+                    ]
+                ),
             ),
         )
-        monkeypatch.setattr(fetch_deals_module, "fetch_epic_deals", FakeStore())
-        monkeypatch.setattr(fetch_deals_module, "fetch_gog_deals", FakeStore())
+        monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=FakeStore(): store)
+        monkeypatch.setattr(pipeline_module, "GogClient", lambda store=FakeStore(): store)
 
-        deals = await fetch_deals_module.fetch_deals(limit=2)
+        deals = await pipeline_module.fetch_deals(limit=2)
 
         assert [deal["title"] for deal in deals] == ["Huge", "Medium"]
 
@@ -211,11 +225,11 @@ class TestFetchDeals:
         steam = FakeStore(sample_deals(1, ("Steam",)))
         epic = FakeStore()
         gog = FakeStore()
-        monkeypatch.setattr(fetch_deals_module, "fetch_steam_deals", steam)
-        monkeypatch.setattr(fetch_deals_module, "fetch_epic_deals", epic)
-        monkeypatch.setattr(fetch_deals_module, "fetch_gog_deals", gog)
+        monkeypatch.setattr(pipeline_module, "SteamClient", lambda store=steam: store)
+        monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=epic: store)
+        monkeypatch.setattr(pipeline_module, "GogClient", lambda store=gog: store)
 
-        await fetch_deals_module.fetch_deals(store_filter="EPIC")
+        await pipeline_module.fetch_deals(store_filter="EPIC")
 
         assert steam.calls == []
         assert len(epic.calls) == 1
@@ -223,77 +237,81 @@ class TestFetchDeals:
 
     async def test_search_and_discount_filters(self, monkeypatch):
         monkeypatch.setattr(
-            fetch_deals_module,
-            "fetch_steam_deals",
-            FakeStore(
-                [
-                    {"title": "Elden Ring", "store": "Steam", "price": "$40", "discount_percent": 20},
-                    {"title": "Elden Ring Deluxe", "store": "Steam", "price": "$50", "discount_percent": 80},
-                    {"title": "Other", "store": "Steam", "price": "$5", "discount_percent": 90},
-                ]
+            pipeline_module,
+            "SteamClient",
+            store_client(
+                FakeStore(
+                    [
+                        {"title": "Elden Ring", "store": "Steam", "price": "$40", "discount_percent": 20},
+                        {"title": "Elden Ring Deluxe", "store": "Steam", "price": "$50", "discount_percent": 80},
+                        {"title": "Other", "store": "Steam", "price": "$5", "discount_percent": 90},
+                    ]
+                ),
             ),
         )
-        monkeypatch.setattr(fetch_deals_module, "fetch_epic_deals", FakeStore())
-        monkeypatch.setattr(fetch_deals_module, "fetch_gog_deals", FakeStore())
+        monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=FakeStore(): store)
+        monkeypatch.setattr(pipeline_module, "GogClient", lambda store=FakeStore(): store)
 
-        deals = await fetch_deals_module.fetch_deals(search_term="elden", discount_filter=50)
+        deals = await pipeline_module.fetch_deals(search_term="elden", discount_filter=50)
 
         assert [deal["title"] for deal in deals] == ["Elden Ring Deluxe"]
 
     async def test_genre_filter_is_applied(self, monkeypatch):
         monkeypatch.setattr(
-            fetch_deals_module,
-            "fetch_steam_deals",
-            FakeStore(
-                [
-                    {"title": "RPG One", "store": "Steam", "price": "$1", "genres": "RPG"},
-                    {"title": "Puzzle One", "store": "Steam", "price": "$1", "genres": "Puzzle"},
-                ]
+            pipeline_module,
+            "SteamClient",
+            store_client(
+                FakeStore(
+                    [
+                        {"title": "RPG One", "store": "Steam", "price": "$1", "genres": "RPG"},
+                        {"title": "Puzzle One", "store": "Steam", "price": "$1", "genres": "Puzzle"},
+                    ]
+                ),
             ),
         )
-        monkeypatch.setattr(fetch_deals_module, "fetch_epic_deals", FakeStore())
-        monkeypatch.setattr(fetch_deals_module, "fetch_gog_deals", FakeStore())
+        monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=FakeStore(): store)
+        monkeypatch.setattr(pipeline_module, "GogClient", lambda store=FakeStore(): store)
 
-        deals = await fetch_deals_module.fetch_deals(genre_filter="rpg")
+        deals = await pipeline_module.fetch_deals(genre_filter="rpg")
 
         assert [deal["title"] for deal in deals] == ["RPG One"]
 
     async def test_cache_hit_short_circuits_network(self, monkeypatch):
         cached = [{"title": "Cached", "store": "Steam", "price": "$1"}]
         store = FakeStore(sample_deals(1))
-        monkeypatch.setattr(fetch_deals_module, "fetch_steam_deals", store)
-        monkeypatch.setattr(fetch_deals_module.excel_cache, "get_data", lambda key: cached)
+        monkeypatch.setattr(pipeline_module, "SteamClient", lambda store=store: store)
+        monkeypatch.setattr(pipeline_module.excel_cache, "get_data", lambda key: cached)
 
-        deals = await fetch_deals_module.fetch_deals(cache_key="all_deals:us")
+        deals = await pipeline_module.fetch_deals(cache_key="all_deals:us")
 
         assert deals == cached
         assert store.calls == []
 
     async def test_cache_key_is_sanitized_and_results_cached(self, monkeypatch):
         stored = {}
-        monkeypatch.setattr(fetch_deals_module.excel_cache, "get_data", lambda key: None)
-        monkeypatch.setattr(fetch_deals_module.excel_cache, "save_data", lambda key, data: stored.update({key: data}))
-        monkeypatch.setattr(fetch_deals_module, "fetch_steam_deals", FakeStore(sample_deals(2, ("Steam",))))
-        monkeypatch.setattr(fetch_deals_module, "fetch_epic_deals", FakeStore())
-        monkeypatch.setattr(fetch_deals_module, "fetch_gog_deals", FakeStore())
+        monkeypatch.setattr(pipeline_module.excel_cache, "get_data", lambda key: None)
+        monkeypatch.setattr(pipeline_module.excel_cache, "save_data", lambda key, data: stored.update({key: data}))
+        monkeypatch.setattr(pipeline_module, "SteamClient", lambda store=FakeStore(sample_deals(2, ("Steam",))): store)
+        monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=FakeStore(): store)
+        monkeypatch.setattr(pipeline_module, "GogClient", lambda store=FakeStore(): store)
 
-        await fetch_deals_module.fetch_deals(cache_key="all/deals:us")
+        await pipeline_module.fetch_deals(cache_key="all/deals:us")
 
         assert "all_deals_us" in stored
 
     async def test_store_exception_results_in_empty_list(self, monkeypatch):
-        monkeypatch.setattr(fetch_deals_module, "fetch_steam_deals", FakeStore(error=RuntimeError("boom")))
-        monkeypatch.setattr(fetch_deals_module, "fetch_epic_deals", FakeStore())
-        monkeypatch.setattr(fetch_deals_module, "fetch_gog_deals", FakeStore())
+        monkeypatch.setattr(pipeline_module, "SteamClient", lambda store=FakeStore(error=RuntimeError("boom")): store)
+        monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=FakeStore(): store)
+        monkeypatch.setattr(pipeline_module, "GogClient", lambda store=FakeStore(): store)
 
-        assert await fetch_deals_module.fetch_deals() == []
+        assert await pipeline_module.fetch_deals() == []
 
     async def test_limit_of_zero_keeps_all_deals(self, monkeypatch):
-        monkeypatch.setattr(fetch_deals_module, "fetch_steam_deals", FakeStore(sample_deals(6, ("Steam",))))
-        monkeypatch.setattr(fetch_deals_module, "fetch_epic_deals", FakeStore())
-        monkeypatch.setattr(fetch_deals_module, "fetch_gog_deals", FakeStore())
+        monkeypatch.setattr(pipeline_module, "SteamClient", lambda store=FakeStore(sample_deals(6, ("Steam",))): store)
+        monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=FakeStore(): store)
+        monkeypatch.setattr(pipeline_module, "GogClient", lambda store=FakeStore(): store)
 
-        assert len(await fetch_deals_module.fetch_deals(limit=0)) == 6
+        assert len(await pipeline_module.fetch_deals(limit=0)) == 6
 
 
 STEAM_FEATURED_PAYLOAD = {

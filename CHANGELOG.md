@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **One parser per store**: store parsing now lives only in
+  `src/api/{steam,epic,gog}_client.py`. The duplicated implementations in
+  `src/services/fetch_deals.py` are gone; orchestration moved to
+  `src/services/deal_pipeline.py` and the free/genre/search/discount predicates to
+  `src/services/deal_filters.py`. `fetch_deals.py` stays as a compatibility shim for
+  one release.
+- **Golden store baseline**: `tests/test_store_golden.py` replays recorded Steam, Epic
+  and GOG payloads for `us` and `id` through the whole pipeline and compares the output
+  byte-for-byte against `tests/fixtures/expected_deals.json`. Regenerate with
+  `python tools/update_store_golden.py`, verify with `--check`.
+
 ### Security
 - **The bot token can no longer be written to disk**: `config.json` is no longer
   seeded with `DISCORD_TOKEN`, a leftover value is stripped on load, and every

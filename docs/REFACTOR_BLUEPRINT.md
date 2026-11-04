@@ -166,6 +166,14 @@ Each package is one commit series, ends green, and is independently revertable.
 
 ### R1 — Single source of truth per store
 
+**Status:** done. Golden fixtures landed first (`6f9e6b0`, `b3a4729`), then the parsers moved:
+`src/services/deal_pipeline.py` (orchestration), `src/services/deal_filters.py`
+(predicates), `src/api/epic_client.py` (Epic parsing + promotion classifier).
+`tests/test_store_golden.py` stayed byte-identical across the move for 12 scenarios,
+and `tools/update_store_golden.py --check` reports the baseline is current.
+The shim is 67 lines instead of 40 because it also keeps the deprecated
+`fetch_*_deals` wrappers alive for one release.
+
 **Why:** F1, F2. Removes ~250 LOC of duplicated parsing and the double-fix class of bug.
 
 **Changes**
@@ -353,7 +361,7 @@ cog             -> no blanket except; tree.on_error handles anything unexpected
 | Order | Package | Gate before moving on |
 | --- | --- | --- |
 | 1 | Golden fixtures (part of R1, committed first) | fixture replay green on untouched code |
-| 2 | R1 store adapters | golden output identical, 39 commands, suite green |
+| 2 | R1 store adapters | done — golden output identical, 39 commands, suite green |
 | 3 | R2 data dir | bot runs from `/tmp`, state intact, suite green |
 | 4 | R3 logging/errors/healthcheck | healthcheck JSON valid, failing store visible, suite green |
 | 5 | R4 cache backend | TTL matrix green, pandas not imported at runtime |

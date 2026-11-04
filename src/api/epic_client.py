@@ -2,14 +2,69 @@
 Epic Games Store API client for fetching game deals.
 
 This module provides the EpicClient class for interacting with
-Epic Games Store API to fetch free games and promotions.
+Epic Games Store API to fetch free games and promotions, plus the promotion
+classifier used to tell a live giveaway from a running sale.
 """
 
+from datetime import datetime
 from typing import Any
 
 from src.api.base_client import BaseAPIClient
 from src.constants.api_endpoints import EpicAPI
 from src.utils.logger import logger
+
+
+def format_iso_date(iso_date: str | None) -> str:
+    """Render an ISO date (YYYY-MM-DD) as ``18 Nov 2026``; pass anything else through."""
+    if not iso_date:
+        return ""
+    try:
+        return datetime.strptime(iso_date, "%Y-%m-%d").strftime("%d %b %Y")
+    except (TypeError, ValueError):
+        return iso_date
+
+
+def _first_offer(offer_groups: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Return the first promo offer inside an Epic promotion block."""
+    for group in offer_groups or []:
+        for offer in group.get("promotionalOffers") or []:
+            return offer
+    return None
+
+
+def _first_offer_end_date(offer_groups: list[dict[str, Any]]) -> str | None:
+    """Return the end date (YYYY-MM-DD) of the first offer in an Epic promo block."""
+    offer = _first_offer(offer_groups)
+    if offer and offer.get("endDate"):
+        return str(offer["endDate"])[:10]
+    return None
+
+
+def parse_epic_promotion(promotions: dict[str, Any]) -> tuple[str | None, str | None]:
+    """Classify an Epic promotion block.
+
+    Returns:
+        ``("free", end_date)`` for an active 100%-off giveaway, ``("discount", end_date)``
+        for an active paid promotion, ``("soon", None)`` for a promotion that has
+        not started yet, ``(None, None)`` when there is no promotion.
+
+    A promotion block alone does not mean free: Epic lists every running sale
+    there, so the 0% ``discountPercentage`` is what marks a giveaway. Treating any
+    promotion as free made /gratis list games that are only discounted.
+    """
+    if not promotions:
+        return None, None
+
+    current = promotions.get("promotionalOffers") or []
+    if current:
+        offer = _first_offer(current) or {}
+        percentage = (offer.get("discountSetting") or {}).get("discountPercentage")
+        end_date = str(offer["endDate"])[:10] if offer.get("endDate") else None
+        return ("free" if percentage == 0 else "discount"), end_date
+
+    if promotions.get("upcomingPromotionalOffers"):
+        return "soon", None
+    return None, None
 
 
 class EpicClient(BaseAPIClient):
@@ -18,6 +73,11 @@ class EpicClient(BaseAPIClient):
 
     Fetches free games and promotional offers from Epic Games Store.
     """
+
+    # The store promotion feed is a US catalogue; ``region`` only changes how the
+    # price string is rendered. Kept as-is during the store-adapter refactor so the
+    # output stays byte-identical.
+    CATALOG_COUNTRY = "US"
 
     def __init__(self):
         """Initialize the Epic client with Epic Games Store base URL."""
@@ -41,9 +101,7 @@ class EpicClient(BaseAPIClient):
             List of deal dictionaries with title, store, price, etc.
         """
         try:
-            # Epic uses country codes like 'US' instead of 'us'
-            country = region.upper() if len(region) == 2 else "US"
-            url = EpicAPI.get_free_games_url(country)
+            url = EpicAPI.get_free_games_url(self.CATALOG_COUNTRY)
 
             logger.info(f"🔍 Fetching Epic Games deals from URL: {url}")
 
@@ -65,7 +123,7 @@ class EpicClient(BaseAPIClient):
             logger.info(f"✅ Retrieved {len(deals)} deals from Epic Games")
             return deals
 
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - a single store must not break the scan
             logger.error(f"❌ Error fetching Epic Games deals: {e}")
             return []
 
@@ -88,32 +146,33 @@ class EpicClient(BaseAPIClient):
         if not title:
             return None
 
-        # Upcoming giveaways are not deals yet; reporting them as "Segera Gratis!"
-        # with a 100% discount made the free-games listing show games that are not free.
         promotions = game.get("promotions", {})
-        if promotions and not promotions.get("promotionalOffers") and promotions.get("upcomingPromotionalOffers"):
+        promo_status, promo_end = parse_epic_promotion(promotions)
+        if promo_status == "soon":
+            # Not started yet: listing it would surface a game that is not free.
             return None
 
-        # Check promotions and pricing
         price_info, discount_percent, is_discounted = self._get_price_info(game, region)
-
-        # Skip if not discounted
         if not is_discounted:
             return None
 
-        # Get thumbnail
-        thumbnail = self._get_thumbnail(game)
-
-        # Get genres from tags
-        genres = self._get_genres(game)
+        duration = ""
+        if promo_end:
+            if price_info == "Gratis!":
+                duration = f"Gratis sampai {format_iso_date(promo_end)}"
+            elif promo_status == "discount":
+                duration = f"Promo sampai {format_iso_date(promo_end)}"
 
         return {
             "title": title,
             "store": "Epic Games",
             "price": price_info,
-            "thumbnail": thumbnail,
-            "genres": genres,
+            "thumbnail": self._get_thumbnail(game),
+            "genres": self._get_genres(game),
             "discount_percent": discount_percent,
+            "is_free": price_info == "Gratis!",
+            "free_until": promo_end if price_info == "Gratis!" else None,
+            "duration": duration,
         }
 
     def _get_price_info(
@@ -136,46 +195,33 @@ class EpicClient(BaseAPIClient):
         is_discounted = False
 
         promotions = game.get("promotions", {})
+        total_price = (game.get("price") or {}).get("totalPrice") or {}
+        promo_status, _ = parse_epic_promotion(promotions)
 
-        # Only a 0% promo is a giveaway: Epic lists every running sale in
-        # "promotionalOffers", so any promotion is not necessarily free.
-        if promotions and promotions.get("promotionalOffers"):
-            offer = (promotions["promotionalOffers"][0].get("promotionalOffers") or [{}])[0]
-            percentage = (offer.get("discountSetting") or {}).get("discountPercentage")
-            if percentage == 0:
-                price_info = "Gratis!"
-                discount_percent = 100
+        # Only a 0% promotion is a giveaway; any other block is a running sale.
+        if promo_status == "free" or (
+            total_price.get("discountPrice") == 0 and total_price.get("originalPrice", 0) > 0
+        ):
+            return "Gratis!", 100, True
+
+        if total_price:
+            original_price = total_price.get("originalPrice", 0)
+            discount_price = total_price.get("discountPrice", original_price)
+
+            if original_price > 0 and discount_price < original_price:
+                discount_percent = int(100 - (discount_price / original_price * 100))
+                if region.lower() == "id":
+                    idr_price = int(discount_price / 100 * 15000)
+                    price_info = f"Diskon {discount_percent}% - Rp{idr_price:,}".replace(",", ".")
+                else:
+                    price_info = self.format_price_by_region(discount_price / 100, region, discount_percent)
                 is_discounted = True
-
-        # Get regular price info if not free
-        if price_info == "Tidak ada info":
-            price_data = game.get("price", {})
-            if price_data:
-                total_price = price_data.get("totalPrice", {})
-
-                if total_price:
-                    original_price = total_price.get("originalPrice", 0)
-                    discount_price = total_price.get("discountPrice", original_price)
-
-                    # Calculate discount
-                    if original_price > 0 and discount_price < original_price:
-                        discount_percent = int(100 - (discount_price / original_price * 100))
-
-                        # Format price according to region
-                        # Prices are in cents, so divide by 100
-                        if region.lower() == "id":
-                            idr_price = int(discount_price / 100 * 15000)
-                            price_info = f"Diskon {discount_percent}% - Rp{idr_price:,}".replace(",", ".")
-                        else:
-                            price_info = self.format_price_by_region(discount_price / 100, region, discount_percent)
-                        is_discounted = True
-                    else:
-                        # Not discounted, show regular price
-                        if region.lower() == "id":
-                            idr_price = int(original_price / 100 * 15000)
-                            price_info = f"Rp{idr_price:,}".replace(",", ".")
-                        else:
-                            price_info = self.format_price_by_region(original_price / 100, region)
+            elif original_price > 0:
+                if region.lower() == "id":
+                    idr_price = int(original_price / 100 * 15000)
+                    price_info = f"Rp{idr_price:,}".replace(",", ".")
+                else:
+                    price_info = self.format_price_by_region(original_price / 100, region)
 
         return price_info, discount_percent, is_discounted
 

@@ -8,7 +8,7 @@ push into subscribed channels.
 main.py                  entry point: dotenv, logging, run_bot()
 src/bot.py               NekoBot(commands.Bot): extensions, tree sync, events
 src/cogs/                one Cog per command group (slash commands only)
-src/services/            business logic: fetching, scheduling, notifications
+src/services/            business logic: deal pipeline, scheduling, notifications
 src/api/                 store clients (Steam, Epic, GOG) + shared HTTP base
 src/models/              Deal / WishlistItem dataclasses
 src/ui/                  embed pagination views
@@ -21,14 +21,30 @@ src/locales/             en / id message catalogues
 
 ```
 /discount  ->  src/cogs/discount.py (Cog)
-           ->  src/services/fetch_deals.py        fan-in from all stores
+           ->  src/services/deal_pipeline.py      fan-in from all stores
            ->  src/api/{steam,epic,gog}_client.py per-store HTTP + parsing
+           ->  src/services/deal_filters.py       free/genre/search/discount predicates
            ->  src/utils/excel_cache.py           cache hit avoids re-scan
            ->  src/ui/pagination.py               embed rendering
 ```
 
 Every layer only talks to the layer below it. Cogs never call `aiohttp`
 directly; API clients never format Discord embeds.
+
+There is exactly one parser per store. `src/services/fetch_deals.py` is a
+deprecated shim from before the split — new code imports from `deal_pipeline`,
+`deal_filters` or the client directly.
+
+```
+deal_pipeline.fetch_deals()
+  -> SteamClient/EpicClient/GogClient.fetch_deals()   HTTP + parsing
+  -> deal_filters.apply_genre_filter / is_free_deal   pure predicates
+  -> excel_cache                                       cache read/write
+```
+
+`tests/test_store_golden.py` replays recorded API payloads through this whole
+path and compares byte-for-byte against `tests/fixtures/expected_deals.json`.
+Regenerate with `python tools/update_store_golden.py`, verify with `--check`.
 
 ## Extension loading
 

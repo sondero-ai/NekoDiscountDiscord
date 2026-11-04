@@ -36,7 +36,7 @@ def isolated_runtime_state(tmp_path, monkeypatch):
     feedback_module = _module("src.services.feedback")
     leaderboard_module = _module("src.services.leaderboard")
     price_history_module = _module("src.services.price_history")
-    fetch_deals_module = _module("src.services.fetch_deals")
+    fetch_deals_module = _module("src.services.deal_pipeline")
     webhook_module = _module("src.utils.discord_webhook")
 
     config_manager = config_manager_module.config_manager

@@ -13,6 +13,7 @@ import pytest
 
 excel_module = importlib.import_module("src.utils.excel_cache")
 fetch_deals_module = importlib.import_module("src.services.fetch_deals")
+pipeline_module = importlib.import_module("src.services.deal_pipeline")
 rate_limiter_module = importlib.import_module("src.utils.rate_limiter")
 feedback_cog_module = importlib.import_module("src.cogs.feedback_commands")
 info_cog_module = importlib.import_module("src.cogs.info_commands")
@@ -100,7 +101,7 @@ class TestSharedExcelCache:
     def test_every_module_uses_the_same_instance(self):
         shared = excel_module.excel_cache
 
-        assert fetch_deals_module.excel_cache is shared
+        assert pipeline_module.excel_cache is shared
         assert feedback_cog_module.excel_cache is shared
         assert info_cog_module.excel_cache is shared
         assert settings_cog_module.excel_cache is shared
