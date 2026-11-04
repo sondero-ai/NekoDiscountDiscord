@@ -30,6 +30,21 @@ Example Usage:
     >>> # "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?country=US"
 """
 from dataclasses import dataclass
+from urllib.parse import urlencode
+
+# Region code -> (countryCode, currencyCode) for the GOG catalog API.
+GOG_REGION_MAP: dict[str, tuple[str, str]] = {
+    "us": ("US", "USD"),
+    "id": ("ID", "IDR"),
+    "gb": ("GB", "GBP"),
+    "uk": ("GB", "GBP"),
+    "de": ("DE", "EUR"),
+    "fr": ("FR", "EUR"),
+    "jp": ("JP", "JPY"),
+    "sg": ("SG", "SGD"),
+    "br": ("BR", "BRL"),
+}
+
 
 
 @dataclass(frozen=True)
@@ -136,47 +151,64 @@ class EpicAPI:
 @dataclass(frozen=True)
 class GogAPI:
     """
-    GOG Store API endpoints.
+    GOG Store catalog endpoints.
 
-    Provides URLs for accessing GOG Store API including
-    filtered games endpoint for discounts.
+    The legacy `www.gog.com/games/ajax/filtered` endpoint answers HTTP 400 and
+    is no longer used; the public catalog API replaces it.
 
     Attributes:
-        BASE_URL: Base URL for GOG Store
-        GAMES_AJAX: Endpoint for filtered games AJAX requests
+        BASE_URL: Base URL for the GOG catalog API
+        CATALOG: Path of the catalog search endpoint
     """
-    BASE_URL: str = "https://www.gog.com"
-    GAMES_AJAX: str = "/games/ajax/filtered"
+    BASE_URL: str = "https://catalog.gog.com"
+    CATALOG: str = "/v1/catalog"
 
     @classmethod
-    def get_discounted_games_url(cls, sort: str = "discount") -> str:
+    def _query(cls, region: str, limit: int, sort: str, **extra: object) -> str:
+        """Build the catalog query string for a region and sort order."""
+        country, currency = GOG_REGION_MAP.get(region.lower(), GOG_REGION_MAP["us"])
+        params: dict[str, object] = {
+            "limit": limit,
+            "price": "discounted",
+            "productType": "in:game",
+            "countryCode": country,
+            "locale": "en-US",
+            "currencyCode": currency,
+            "sortBy": sort,
+        }
+        params.update(extra)
+        return urlencode(params)
+
+    @classmethod
+    def get_discounted_games_url(cls, region: str = "us", limit: int = 20, sort: str = "popularity") -> str:
         """
         Get the URL for discounted games.
 
         Args:
-            sort: Sort order (e.g., "discount", "popularity", "price")
+            region: Price region code (e.g. 'us', 'id')
+            limit: Maximum number of products per page
+            sort: Catalog sort key (e.g. 'popularity', 'discount')
 
         Returns:
-            Full URL for discounted games API endpoint
+            Full URL for the discounted games catalog endpoint
         """
-        return f"{cls.BASE_URL}{cls.GAMES_AJAX}?mediaType=game&price=discounted&sort={sort}"
+        return f"{cls.BASE_URL}{cls.CATALOG}?{cls._query(region, limit, sort)}"
 
     @classmethod
-    def get_filtered_games_url(cls, **params) -> str:
+    def get_filtered_games_url(cls, region: str = "us", limit: int = 20, sort: str = "popularity", **params: object) -> str:
         """
         Get the URL for filtered games with custom parameters.
 
         Args:
-            **params: Query parameters as keyword arguments
+            region: Price region code
+            limit: Maximum number of products per page
+            sort: Catalog sort key
+            **params: Extra catalog query parameters (e.g. genres='rpg')
 
         Returns:
             Full URL with query parameters
         """
-        base = f"{cls.BASE_URL}{cls.GAMES_AJAX}"
-        if params:
-            query = "&".join(f"{k}={v}" for k, v in params.items())
-            return f"{base}?{query}"
-        return base
+        return f"{cls.BASE_URL}{cls.CATALOG}?{cls._query(region, limit, sort, **params)}"
 
 
 # Timeout configurations

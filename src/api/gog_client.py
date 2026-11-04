@@ -1,204 +1,172 @@
 """
-GOG Store API client for fetching game deals.
+GOG Store catalog client.
 
-This module provides the GogClient class for interacting with
-GOG Store API to fetch discounted games.
+Uses the public catalog endpoint (``catalog.gog.com/v1/catalog``). The legacy
+``www.gog.com/games/ajax/filtered`` endpoint used by the first release now
+answers HTTP 400, which silently produced zero GOG deals.
+
+The catalog endpoint returns prices already formatted for the requested
+currency, so no FX conversion happens here.
 """
-from typing import List, Dict, Any, Optional
+from typing import Any
 
 from src.api.base_client import BaseAPIClient
-from src.utils.logger import logger
 from src.constants.api_endpoints import GogAPI
+from src.utils.logger import logger
 
 
 class GogClient(BaseAPIClient):
-    """
-    API client for GOG Store.
+    """API client for the GOG Store catalog."""
 
-    Fetches discounted games from GOG Store.
-    """
-
-    def __init__(self):
-        """Initialize the GOG client with GOG Store base URL."""
+    def __init__(self) -> None:
         super().__init__(base_url=GogAPI.BASE_URL)
 
     async def fetch_deals(
         self,
         region: str = "us",
         limit: int = 20,
-        **kwargs,
-    ) -> List[Dict[str, Any]]:
-        """
-        Fetch deals from GOG Store.
+        sort: str = "popularity",
+        **kwargs: Any,
+    ) -> list[dict[str, Any]]:
+        """Fetch discounted GOG games.
 
         Args:
-            region: Region code for pricing (e.g., 'us', 'id')
-            limit: Maximum number of deals to return
-            **kwargs: Additional parameters (unused)
+            region: Price region code (e.g. ``us``, ``id``).
+            limit: Maximum number of deals to return.
+            sort: Catalog sort key (``popularity``, ``discount``, ``price:asc``).
 
         Returns:
-            List of deal dictionaries with title, store, price, etc.
+            Deal dictionaries compatible with :class:`src.models.deal.Deal`.
         """
         try:
-            url = GogAPI.get_discounted_games_url()
-            logger.info(f"🔍 Fetching GOG discounted games from URL: {url}")
+            url = GogAPI.get_discounted_games_url(region=region, limit=limit, sort=sort)
+            logger.info(f"🔍 Fetching GOG catalog from URL: {url}")
 
             data = await self.get(full_url=url)
             if not data:
                 return []
 
-            deals = []
             products = data.get("products", [])
-            logger.info(f"🔍 GOG returned {len(products)} discounted games")
+            logger.info(f"🔍 GOG returned {len(products)} products")
 
+            deals: list[dict[str, Any]] = []
             for product in products:
                 if len(deals) >= limit:
                     break
-
-                deal = self._parse_product(product, region)
+                deal = self._parse_product(product)
                 if deal:
                     deals.append(deal)
-                    logger.info(
-                        f"✅ Added GOG game: {deal['title']} "
-                        f"with discount {deal['discount_percent']}%"
-                    )
 
             logger.info(f"✅ Retrieved {len(deals)} discounted deals from GOG")
             return deals
 
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - a single store must not break the scan
             logger.error(f"❌ Error fetching GOG deals: {e}")
             return []
-
-    def _parse_product(
-        self,
-        product: Dict[str, Any],
-        region: str,
-    ) -> Optional[Dict[str, Any]]:
-        """
-        Parse a product from GOG Store response.
-
-        Args:
-            product: Product data from API response
-            region: Region code for pricing
-
-        Returns:
-            Deal dictionary or None if not a valid deal
-        """
-        try:
-            price_info = product.get("price", {})
-            if not price_info:
-                return None
-
-            # Extract price values (GOG returns as strings)
-            base_amount_str = price_info.get("baseAmount", "0")
-            final_amount_str = price_info.get(
-                "finalAmount",
-                price_info.get("amount", "0")
-            )
-
-            # Convert to float for calculations
-            base_amount = float(base_amount_str)
-            final_amount = float(final_amount_str)
-
-            # Get discount from API or calculate
-            discount_percent = int(price_info.get("discount", 0))
-
-            if discount_percent == 0 and base_amount > 0 and final_amount < base_amount:
-                discount_percent = int(
-                    (base_amount - final_amount) / base_amount * 100
-                )
-
-            # Only include if there's a discount
-            if discount_percent <= 0:
-                return None
-
-            # Format price according to region
-            price_display = self._format_price(final_amount, region, discount_percent)
-
-            # Get genres
-            genres = product.get("genres", ["Unknown"])
-            if isinstance(genres, list):
-                genres = ", ".join(genres)
-
-            return {
-                "title": product.get("title", "Unknown"),
-                "store": "GOG",
-                "price": price_display,
-                "thumbnail": product.get("image", ""),
-                "genres": genres,
-                "discount_percent": discount_percent,
-            }
-
-        except (ValueError, TypeError) as e:
-            logger.warning(
-                f"⚠️ Error processing GOG game price: {e} "
-                f"for game {product.get('title', 'Unknown')}"
-            )
-            return None
-
-    def _format_price(
-        self,
-        price: float,
-        region: str,
-        discount_percent: int,
-    ) -> str:
-        """
-        Format price for display.
-
-        Args:
-            price: Price in USD
-            region: Region code for currency conversion
-            discount_percent: Discount percentage
-
-        Returns:
-            Formatted price string
-        """
-        if region.lower() == 'id':
-            # Convert USD to IDR
-            idr_price = int(price * 15000)
-            return f"Diskon {discount_percent}% - Rp{idr_price:,}".replace(',', '.')
-        else:
-            return self.format_price_by_region(price, region, discount_percent)
 
     async def fetch_filtered_games(
         self,
         region: str = "us",
         limit: int = 20,
-        **filters,
-    ) -> List[Dict[str, Any]]:
-        """
-        Fetch games with custom filters.
+        **filters: Any,
+    ) -> list[dict[str, Any]]:
+        """Fetch discounted games with extra catalog filters.
 
         Args:
-            region: Region code for pricing
-            limit: Maximum number of games to return
-            **filters: Additional filter parameters (e.g., genre, price range)
-
-        Returns:
-            List of game dictionaries
+            region: Price region code.
+            limit: Maximum number of results.
+            **filters: Extra catalog query parameters, e.g. ``genres=rpg``.
         """
         try:
-            url = GogAPI.get_filtered_games_url(**filters)
-            logger.info(f"🔍 Fetching GOG filtered games from URL: {url}")
+            url = GogAPI.get_filtered_games_url(region=region, limit=limit, **filters)
+            logger.info(f"🔍 Fetching GOG filtered catalog from URL: {url}")
 
             data = await self.get(full_url=url)
             if not data:
                 return []
 
-            games = []
-            products = data.get("products", [])
-
-            for product in products:
+            games: list[dict[str, Any]] = []
+            for product in data.get("products", []):
                 if len(games) >= limit:
                     break
-
-                game = self._parse_product(product, region)
+                game = self._parse_product(product)
                 if game:
                     games.append(game)
-
             return games
 
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.error(f"❌ Error fetching GOG filtered games: {e}")
             return []
+
+    def _parse_product(self, product: dict[str, Any]) -> dict[str, Any] | None:
+        """Convert one catalog product into a deal dict.
+
+        Returns:
+            The deal dict, or None when the product carries no discount.
+        """
+        try:
+            discount_percent = self._parse_discount(product.get("price", {}))
+            if discount_percent <= 0:
+                return None
+
+            price = product.get("price", {})
+            return {
+                "title": product.get("title", "Unknown"),
+                "store": "GOG",
+                "price": price.get("final") or self._format_money(price.get("finalMoney", {})),
+                "thumbnail": product.get("coverVertical") or product.get("coverHorizontal", ""),
+                "genres": self._join_genres(product.get("genres", [])),
+                "discount_percent": discount_percent,
+                "app_id": product.get("id"),
+                "store_link": product.get("storeLink", ""),
+            }
+        except (TypeError, ValueError) as e:
+            logger.warning(f"⚠️ Skipping GOG product {product.get('title', '?')}: {e}")
+            return None
+
+    @staticmethod
+    def _parse_discount(price: dict[str, Any]) -> int:
+        """Extract the discount percentage from a catalog price block.
+
+        The API reports it as a string such as ``-30%``; when it is absent the
+        percentage is derived from base vs final amount.
+        """
+        raw = price.get("discount")
+        if isinstance(raw, str) and raw.strip():
+            digits = "".join(ch for ch in raw if ch.isdigit())
+            if digits:
+                return int(digits)
+        if isinstance(raw, (int, float)):
+            return abs(int(raw))
+
+        base = _to_float(price.get("baseMoney", {}).get("amount"))
+        final = _to_float(price.get("finalMoney", {}).get("amount"))
+        if base and final and final < base:
+            return int(round((base - final) / base * 100))
+        return 0
+
+    @staticmethod
+    def _format_money(money: dict[str, Any]) -> str:
+        """Format a ``finalMoney`` block when the display string is missing."""
+        amount = money.get("amount")
+        currency = money.get("currency", "")
+        return f"{amount} {currency}".strip() if amount else "N/A"
+
+    @staticmethod
+    def _join_genres(genres: Any) -> str:
+        """Join catalog genre objects into a comma separated string."""
+        if isinstance(genres, list):
+            names = [g.get("name", "") if isinstance(g, dict) else str(g) for g in genres]
+            names = [n for n in names if n]
+            return ", ".join(names) if names else "Unknown"
+        if isinstance(genres, str) and genres:
+            return genres
+        return "Unknown"
+
+
+def _to_float(value: Any) -> float:
+    """Best-effort float conversion for catalog money amounts."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0

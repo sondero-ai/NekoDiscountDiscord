@@ -47,11 +47,13 @@ async def daily_update_loop(bot):
 
             # Calculate time until next update
             if now.hour >= scheduled_hour:
-                # Schedule for tomorrow
-                next_update = now.replace(day=now.day+1, hour=scheduled_hour, minute=0, second=0)
+                # Schedule for tomorrow at the same wall-clock time
+                next_update = (now + datetime.timedelta(days=1)).replace(
+                    hour=scheduled_hour, minute=0, second=0, microsecond=0
+                )
             else:
                 # Schedule for today
-                next_update = now.replace(hour=scheduled_hour, minute=0, second=0)
+                next_update = now.replace(hour=scheduled_hour, minute=0, second=0, microsecond=0)
 
             # Calculate seconds until next update
             seconds_until_update = (next_update - now).total_seconds()

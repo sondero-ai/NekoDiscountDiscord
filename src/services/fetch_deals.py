@@ -16,6 +16,7 @@ from src.constants.api_endpoints import (
 from src.constants.emojis import Emojis
 from src.constants.colors import EmbedColors
 from src.constants.defaults import DEFAULTS
+from src.api.gog_client import GogClient
 
 # Import Deal model
 
@@ -126,8 +127,10 @@ async def fetch_deals(region="us", store_filter=None, genre_filter=None, steam_e
             # Add color based on store using constants
             deal["store_color"] = EmbedColors.get_store_color_list(deal.get("store", ""))
 
-            # Add discount percentage
-            deal["discount_percent"] = get_discount_percentage(deal.get("price", ""))
+            # Keep the discount reported by the store API; the price string is
+            # only a fallback for stores that embed it in the display text.
+            if not deal.get("discount_percent"):
+                deal["discount_percent"] = get_discount_percentage(deal.get("price", ""))
 
             # Add duration if available
             if not deal.get("duration"):
@@ -555,76 +558,13 @@ async def fetch_epic_deals(region, limit=20):
 
 
 async def fetch_gog_deals(region, limit=20):
-    """Fetch deals from GOG"""
-    try:
-        timeout = aiohttp.ClientTimeout(total=API_TIMEOUT_SECONDS)
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            # Only fetch discounted games using constants
-            discount_url = GogAPI.get_discounted_games_url()
+    """Fetch deals from GOG.
 
-            logger.info(f"🔍 Fetching GOG discounted games from URL: {discount_url}")
+    Delegates to :class:`src.api.gog_client.GogClient`; the parsing used to be
+    duplicated here and broke when GOG changed its catalog payload.
+    """
+    client = GogClient()
+    deals = await client.fetch_deals(region=region, limit=limit)
+    logger.info(f"✅ Fetched {len(deals)} deals from GOG")
+    return deals
 
-            deals = []
-
-            # Get discounted games
-            async with session.get(discount_url) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    products = data.get("products", [])
-                    logger.info(f"🔍 GOG returned {len(products)} discounted games")
-
-                    for product in products:
-                        if len(deals) >= limit:
-                            break
-
-                        price_info = product.get("price", {})
-                        discount_percent = 0
-
-                        if price_info:
-                            # Ensure values are numeric
-                            try:
-                                # Extract values directly from the price object
-                                # GOG API returns these as strings
-                                base_amount_str = price_info.get("baseAmount", "0")
-                                final_amount_str = price_info.get("finalAmount", price_info.get("amount", "0"))
-
-                                # Convert to float for calculations
-                                base_amount = float(base_amount_str)
-                                final_amount = float(final_amount_str)
-
-                                # Use the discount directly from the API if available
-                                discount_percent = int(price_info.get("discount", 0))
-
-                                # Double-check discount calculation if not provided
-                                if discount_percent == 0 and base_amount > 0 and final_amount < base_amount:
-                                    discount_percent = int((base_amount - final_amount) / base_amount * 100)
-
-                                # Only include if there's a discount
-                                if discount_percent > 0:
-                                    # For Indonesian region, format directly in IDR
-                                    if region.lower() == 'id':
-                                        # Convert USD to IDR with proper rate
-                                        price_display = f"Diskon {discount_percent}% - Rp{int(final_amount * DEFAULTS.USD_TO_IDR_RATE):,}".replace(',', '.')
-                                    else:
-                                        # For non-ID regions, use standard format
-                                        price_display = format_price_by_region(final_amount, region, discount_percent)
-
-                                    logger.info(f"✅ Added GOG game: {product.get('title', 'Unknown')} with discount {discount_percent}%")
-                                    deals.append({
-                                        "title": product.get("title", "Unknown"),
-                                        "store": "GOG",
-                                        "price": price_display,
-                                        "thumbnail": product.get("image", ""),
-                                        "genres": ", ".join(product.get("genres", ["Unknown"])),
-                                        "discount_percent": discount_percent
-                                    })
-                            except (ValueError, TypeError) as e:
-                                logger.warning(f"⚠️ Error processing GOG game price: {e} for game {product.get('title', 'Unknown')}")
-                                continue
-
-            logger.info(f"✅ Retrieved {len(deals)} discounted deals from GOG")
-            return deals
-
-    except Exception as e:
-        logger.error(f"❌ Error fetching GOG deals: {e}")
-        return []
