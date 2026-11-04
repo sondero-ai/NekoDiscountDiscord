@@ -1,0 +1,96 @@
+# Architecture
+
+NekoDiscount is a single-process Discord bot that scrapes three game stores,
+caches what it finds, and serves the results through slash commands and a daily
+push into subscribed channels.
+
+```
+main.py                  entry point: dotenv, logging, run_bot()
+src/bot.py               NekoBot(commands.Bot): extensions, tree sync, events
+src/cogs/                one Cog per command group (slash commands only)
+src/services/            business logic: fetching, scheduling, notifications
+src/api/                 store clients (Steam, Epic, GOG) + shared HTTP base
+src/models/              Deal / WishlistItem dataclasses
+src/ui/                  embed pagination views
+src/utils/               config, logging, rate limiting, caching, locales
+src/constants/           API endpoints, colors, emojis, defaults
+src/locales/             en / id message catalogues
+```
+
+## Request path
+
+```
+/discount  ->  src/cogs/discount.py (Cog)
+           ->  src/services/fetch_deals.py        fan-in from all stores
+           ->  src/api/{steam,epic,gog}_client.py per-store HTTP + parsing
+           ->  src/utils/excel_cache.py           cache hit avoids re-scan
+           ->  src/ui/pagination.py               embed rendering
+```
+
+Every layer only talks to the layer below it. Cogs never call `aiohttp`
+directly; API clients never format Discord embeds.
+
+## Extension loading
+
+`NekoBot.setup_hook()` runs once at login and:
+
+1. configures Discord logging when `ADMIN_CHANNEL_ID` is set;
+2. sets the UI theme and loads the language catalogues;
+3. `await self.load_cogs()` — every module in `src/cogs/` exposes
+   `async def setup(bot)` and is loaded with `bot.load_extension`;
+4. syncs the slash command tree and logs the command count.
+
+A failing cog is logged and skipped: one broken module must not take the bot
+offline. `tools/dump_commands.py` loads all cogs **without** connecting to
+Discord and dumps the command tree — used as a regression check when
+refactoring.
+
+## Background work
+
+Long-running tasks are owned by services, not cogs:
+
+- `services/scheduler.py` — daily deal push loop, waits until `UPDATE_HOUR`
+  (default 09:00) in the process timezone. The systemd unit pins
+  `TZ=Asia/Jakarta`, so "09:00" means WIB.
+- `services/notification_service.py` — subscription checks and wishlist hits.
+- `services/price_history.py` — per-title price tracking for all-time-low flags.
+
+Tasks are created inside an async context (cog load or `on_ready`), never at
+import time.
+
+## State and configuration
+
+Precedence: environment (`.env`) → `config.json` → `src/constants/defaults.py`.
+
+| Path | Purpose | Committed |
+|------|---------|-----------|
+| `.env` | `DISCORD_TOKEN`, optional overrides | no (mode 600) |
+| `config.json` | runtime settings, subscriptions, leaderboard | yes |
+| `global_settings.json` | per-user notification subscriptions | yes |
+| `user_settings.json`, `wishlists.json` | per-user preferences and wishlists | yes |
+| `cache_data.xlsx` | deal cache (one sheet per cache key, TTL 1h) | no |
+| `logs/bot.log` | rotating file log | no |
+
+`DISCORD_TOKEN` is read from the environment only; an empty value aborts startup
+with `No Discord token found in .env`.
+
+## External APIs
+
+| Store | Endpoint | Notes |
+|-------|----------|-------|
+| Steam | `store.steampowered.com/api/featuredcategories` | `cc=<region>` |
+| Epic | `store-site-backend-static.ak.epicgames.com/freeGamesPromotions` | free + upcoming |
+| GOG | `catalog.gog.com/v1/catalog` | legacy `/games/ajax/filtered` returns HTTP 400 |
+
+GOG responses already carry a localized price string and a `-NN%` discount
+field; the client uses those instead of converting USD manually.
+
+## Failure model
+
+- Every API client catches its own exceptions and returns `[]` — one dead store
+  degrades the result set, never the command.
+- `commands.Bot` global error handlers reply with an ephemeral error embed and
+  log the traceback.
+- systemd restarts the process on crash (`Restart=always`, `RestartSec=10`) and
+  an `OnFailure` hook can post to a Discord webhook (`scripts/notify-failure.sh`).
+- Rate limiting (`src/utils/rate_limiter.py`) is per-user and global.

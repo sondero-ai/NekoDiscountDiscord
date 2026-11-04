@@ -1,0 +1,23 @@
+[Unit]
+Description=NekoDiscount Discord bot (game deals & free games)
+Documentation=https://github.com/sondero-ai/NekoDiscountDiscord
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+OnFailure=neko-discount-alert.service
+
+[Service]
+Type=simple
+User=boxd
+Group=boxd
+WorkingDirectory=/home/boxd/projects/neko-discount
+Environment=TZ=Asia/Jakarta
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/boxd/projects/neko-discount/.venv/bin/python main.py
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

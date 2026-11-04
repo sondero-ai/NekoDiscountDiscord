@@ -12,6 +12,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.0] - 2026-11-04
+
+### Added
+- **CI pipeline** (`.github/workflows/ci.yml`): ruff lint and format check, mypy,
+  pytest with coverage, and a Docker image build.
+- **Build and container tooling**: `Dockerfile`, `.dockerignore`, and a `Makefile`
+  with `install`, `fmt`, `lint`, `type`, `test`, `coverage`, `check`, `run` and
+  `clean` targets.
+- **Deployment assets**: `deploy/neko-discount.service` systemd unit and
+  `scripts/notify-failure.sh`, wired through `OnFailure`, to post crash alerts
+  to a Discord webhook.
+- **Documentation**: `docs/ARCHITECTURE.md`, `docs/DEPLOYMENT.md` and
+  `CONTRIBUTING.md`.
+- **Command-tree regression check**: `tools/dump_commands.py` loads every cog
+  without connecting to Discord, and `tools/baseline_commands.json` pins the
+  39 slash commands.
+- **`.gitignore`** covering the virtualenv, `.env`, bytecode and log files.
+
+### Changed
+- **`pyproject.toml` rewritten** from the python-template stub into real project
+  metadata for `neko-discount-bot` 2.0.0, with runtime dependencies, ruff, mypy,
+  pytest and coverage configuration, and a `dev` extra.
+- **Dependencies upgraded**: discord.py 2.5.2 → 2.7.1, pandas 2.1.4 → 3.1.0,
+  aiohttp 3.9.1 → 3.14.5, pillow 10.1 → 13.0, psutil 5.9.5 → 7.2.2,
+  python-dotenv 1.0 → 1.2.4, beautifulsoup4 4.12.2 → 4.15.0, plus openpyxl 3.1.5,
+  aiolimiter 1.3.0, colorlog 6.12.0 and pytz 2025.2.
+- **Command layer moved to cogs**: command modules under `src/commands/` became
+  one Cog per command group in `src/cogs/`; `NekoBot` moved to `src/bot.py` and
+  `main.py` is now a thin entry point.
+- **GOG parsing consolidated** in `src/api/gog_client.py`; `services/fetch_deals.py`
+  no longer carries a second GOG parser.
+- **Repository hygiene**: `__pycache__/`, `logs/` and `cache_data.xlsx` are no
+  longer tracked.
+
+### Fixed
+- **GOG integration migrated off the dead legacy endpoint**
+  (`www.gog.com/games/ajax/filtered`, HTTP 400) to `catalog.gog.com/v1/catalog`.
+  The client uses the catalog's localized pricing (IDR for region `id`) instead
+  of converting USD manually.
+- **GOG discounts no longer reported as 0%**: parsing the display price string
+  overwrote the computed discount. The store-reported discount is kept and price
+  parsing is only a fallback.
+- **Daily scheduler no longer crashes on the last day of a month**: the next run
+  was built with `now.replace(day=now.day + 1)` and is now computed with
+  `timedelta`.
+
+### Removed
+- Duplicated GOG request and parsing code in `src/services/fetch_deals.py`.
+- Placeholder python-template metadata from `pyproject.toml`.
+
+---
+
 ## [1.3.0] - 2025-12-26
 
 ### Added
