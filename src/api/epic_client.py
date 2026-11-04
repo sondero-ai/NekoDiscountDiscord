@@ -137,14 +137,14 @@ class EpicClient(BaseAPIClient):
 
         promotions = game.get("promotions", {})
 
-        if promotions:
-            # Check for free games
-            if promotions.get("promotionalOffers"):
+        # Only a 0% promo is a giveaway: Epic lists every running sale in
+        # "promotionalOffers", so any promotion is not necessarily free.
+        if promotions and promotions.get("promotionalOffers"):
+            offer = (promotions["promotionalOffers"][0].get("promotionalOffers") or [{}])[0]
+            percentage = (offer.get("discountSetting") or {}).get("discountPercentage")
+            if percentage == 0:
                 price_info = "Gratis!"
                 discount_percent = 100
-                is_discounted = True
-            elif promotions.get("upcomingPromotionalOffers"):
-                price_info = "Segera Gratis!"
                 is_discounted = True
 
         # Get regular price info if not free

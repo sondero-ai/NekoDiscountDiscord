@@ -36,10 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   subscribed channel is missing.
 - The wishlist cog shares the single `WishlistManager` singleton with the
   notification service, so both read and write the same data.
-- `/gratis` only lists giveaways that are live right now: Epic "Segera Gratis"
-  (not started yet) entries are dropped at the source, active ones carry an end
-  date (`Gratis sampai 10 Nov 2026`), and free detection is one shared helper
-  (`is_free_deal`) instead of four string checks.
+- `/gratis` only lists real giveaways: Epic returns every running sale in
+  `promotionalOffers`, so a promotion block alone is no longer treated as free —
+  only a 0% `discountPercentage` (or a zero `discountPrice`) qualifies. Not-yet-
+  started giveaways are dropped at the source, `is_free_deal` replaces four
+  separate string checks, and live promos show their window
+  (`Gratis sampai 05 Nov 2026`, `Promo sampai 10 Nov 2026`).
 
 ### Changed
 - One shared `ExcelCache` instance replaces the four per-module ones, every cache

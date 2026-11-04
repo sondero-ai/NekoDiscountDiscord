@@ -290,7 +290,18 @@ EPIC_PAYLOAD = {
                 "elements": [
                     {
                         "title": "Freebie",
-                        "promotions": {"promotionalOffers": [{"startDate": "x"}]},
+                        "promotions": {
+                            "promotionalOffers": [
+                                {
+                                    "promotionalOffers": [
+                                        {
+                                            "startDate": "x",
+                                            "discountSetting": {"discountType": "PERCENTAGE", "discountPercentage": 0},
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
                         "keyImages": [{"url": "https://cdn.example.com/free.jpg"}],
                         "tags": [{"name": "Action"}, {"name": "Indie"}],
                     },

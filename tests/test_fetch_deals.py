@@ -315,10 +315,35 @@ EPIC_PAYLOAD = {
                     {
                         "title": "Epic Free",
                         "promotions": {
-                            "promotionalOffers": [{"promotionalOffers": [{"endDate": "2026-11-10T15:00:00.000Z"}]}]
+                            "promotionalOffers": [
+                                {
+                                    "promotionalOffers": [
+                                        {
+                                            "endDate": "2026-11-10T15:00:00.000Z",
+                                            "discountSetting": {"discountType": "PERCENTAGE", "discountPercentage": 0},
+                                        }
+                                    ]
+                                }
+                            ]
                         },
                         "keyImages": [{"url": "https://cdn.example.com/e.jpg"}],
                         "tags": [{"name": "Action"}],
+                    },
+                    {
+                        "title": "Epic Sale",
+                        "promotions": {
+                            "promotionalOffers": [
+                                {
+                                    "promotionalOffers": [
+                                        {
+                                            "endDate": "2026-11-10T06:59:00.000Z",
+                                            "discountSetting": {"discountType": "PERCENTAGE", "discountPercentage": 60},
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "price": {"totalPrice": {"originalPrice": 2499, "discountPrice": 1499}},
                     },
                     {
                         "title": "Epic Soon",
@@ -371,12 +396,22 @@ class TestFetchEpicDeals:
 
         deals = await fetch_deals_module.fetch_epic_deals("us")
 
-        assert [deal["title"] for deal in deals] == ["Epic Free", "Epic Deal"]
-        assert deals[0]["discount_percent"] == 100
-        assert deals[0]["genres"] == "Action"
-        assert deals[0]["is_free"] is True
-        assert deals[0]["duration"] == "Gratis sampai 10 Nov 2026"
-        assert deals[1]["discount_percent"] == 50
+        titles = [deal["title"] for deal in deals]
+        assert titles == ["Epic Free", "Epic Sale", "Epic Deal"]
+
+        free_deal = deals[0]
+        assert free_deal["discount_percent"] == 100
+        assert free_deal["genres"] == "Action"
+        assert free_deal["is_free"] is True
+        assert free_deal["duration"] == "Gratis sampai 10 Nov 2026"
+
+        # A running sale is also a promo block, but it is not free
+        sale = deals[1]
+        assert sale["is_free"] is False
+        assert sale["price"] == "Diskon 40% - $14.99"
+        assert sale["duration"] == "Promo sampai 10 Nov 2026"
+
+        assert deals[2]["discount_percent"] == 50
 
     async def test_upcoming_giveaways_are_not_listed(self, monkeypatch):
         patch_session(monkeypatch, [FakeHTTPResponse(200, EPIC_PAYLOAD)])
@@ -392,7 +427,8 @@ class TestFetchEpicDeals:
 
         deals = await fetch_deals_module.fetch_epic_deals("id")
 
-        assert deals[1]["price"].startswith("Diskon 50% - Rp")
+        by_title = {deal["title"]: deal for deal in deals}
+        assert by_title["Epic Deal"]["price"].startswith("Diskon 50% - Rp")
 
     async def test_non_200_status_returns_empty(self, monkeypatch):
         patch_session(monkeypatch, [FakeHTTPResponse(500, None)])

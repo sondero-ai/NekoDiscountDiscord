@@ -27,28 +27,50 @@ class TestEpicPromotionClassification:
         [
             ({}, (None, None)),
             ({"promotionalOffers": []}, (None, None)),
-            ({"promotionalOffers": [{"promotionalOffers": [{"endDate": "2026-11-10T15:00:00.000Z"}]}]}, "free"),
-            ({"upcomingPromotionalOffers": [{}]}, "soon"),
+            # 0% off = giveaway
+            (
+                {
+                    "promotionalOffers": [
+                        {
+                            "promotionalOffers": [
+                                {
+                                    "endDate": "2026-11-10T15:00:00.000Z",
+                                    "discountSetting": {"discountType": "PERCENTAGE", "discountPercentage": 0},
+                                }
+                            ]
+                        }
+                    ]
+                },
+                ("free", "2026-11-10"),
+            ),
+            # Any other percentage is a paid sale, not a giveaway
+            (
+                {
+                    "promotionalOffers": [
+                        {
+                            "promotionalOffers": [
+                                {
+                                    "endDate": "2026-11-10T06:59:00.000Z",
+                                    "discountSetting": {"discountType": "PERCENTAGE", "discountPercentage": 60},
+                                }
+                            ]
+                        }
+                    ]
+                },
+                ("discount", "2026-11-10"),
+            ),
+            ({"upcomingPromotionalOffers": [{}]}, ("soon", None)),
         ],
     )
     def test_status(self, promotions, expected):
-        status, end_date = fetch_deals_module.parse_epic_promotion(promotions)
-
-        if isinstance(expected, tuple):
-            assert (status, end_date) == expected
-        else:
-            assert status == expected
-
-    def test_end_date_is_trimmed_to_the_day(self):
-        status, end_date = fetch_deals_module.parse_epic_promotion(
-            {"promotionalOffers": [{"promotionalOffers": [{"endDate": "2026-11-10T15:00:00.000Z"}]}]}
-        )
-
-        assert (status, end_date) == ("free", "2026-11-10")
+        assert fetch_deals_module.parse_epic_promotion(promotions) == expected
 
     def test_active_promotion_wins_over_upcoming(self):
         status, _ = fetch_deals_module.parse_epic_promotion(
-            {"promotionalOffers": [{}], "upcomingPromotionalOffers": [{}]}
+            {
+                "promotionalOffers": [{"promotionalOffers": [{"discountSetting": {"discountPercentage": 0}}]}],
+                "upcomingPromotionalOffers": [{}],
+            }
         )
 
         assert status == "free"

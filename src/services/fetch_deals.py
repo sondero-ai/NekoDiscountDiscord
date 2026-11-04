@@ -50,13 +50,19 @@ def _format_iso_date(iso_date: str | None) -> str:
         return iso_date
 
 
-def _first_offer_end_date(offer_groups: list[dict[str, Any]]) -> str | None:
-    """Return the end date (YYYY-MM-DD) of the first offer in an Epic promo block."""
+def _first_offer(offer_groups: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Return the first promo offer inside an Epic promotion block."""
     for group in offer_groups or []:
         for offer in group.get("promotionalOffers") or []:
-            end_date = offer.get("endDate")
-            if end_date:
-                return str(end_date)[:10]
+            return offer
+    return None
+
+
+def _first_offer_end_date(offer_groups: list[dict[str, Any]]) -> str | None:
+    """Return the end date (YYYY-MM-DD) of the first offer in an Epic promo block."""
+    offer = _first_offer(offer_groups)
+    if offer and offer.get("endDate"):
+        return str(offer["endDate"])[:10]
     return None
 
 
@@ -64,16 +70,24 @@ def parse_epic_promotion(promotions: dict[str, Any]) -> tuple[str | None, str | 
     """Classify an Epic promotion block.
 
     Returns:
-        ``("free", end_date)`` for an active giveaway, ``("soon", None)`` for a
-        promotion that has not started yet, ``(None, None)`` when there is no
-        promotion. Upcoming promotions used to be reported as "Segera Gratis!"
-        with a 100% discount, which made /gratis list games that are not free.
+        ``("free", end_date)`` for an active 100%-off giveaway, ``("discount", end_date)``
+        for an active paid promotion, ``("soon", None)`` for a promotion that has
+        not started yet, ``(None, None)`` when there is no promotion.
+
+    A promotion block alone does not mean free: Epic lists every running sale
+    there, so the 0% ``discountPercentage`` is what marks a giveaway. Treating any
+    promotion as free made /gratis list games that are only discounted.
     """
     if not promotions:
         return None, None
+
     current = promotions.get("promotionalOffers") or []
     if current:
-        return "free", _first_offer_end_date(current)
+        offer = _first_offer(current) or {}
+        percentage = (offer.get("discountSetting") or {}).get("discountPercentage")
+        end_date = str(offer["endDate"])[:10] if offer.get("endDate") else None
+        return ("free" if percentage == 0 else "discount"), end_date
+
     if promotions.get("upcomingPromotionalOffers"):
         return "soon", None
     return None, None
@@ -579,56 +593,47 @@ async def fetch_epic_deals(region, limit=20):
                         # Classify the promotion: active giveaways are deals,
                         # upcoming ones are not (yet)
                         promotions = game.get("promotions", {})
-                        promo_status, free_until = parse_epic_promotion(promotions)
+                        promo_status, promo_end = parse_epic_promotion(promotions)
                         if promo_status == "soon":
                             continue
 
+                        total_price = (game.get("price") or {}).get("totalPrice") or {}
                         price_info = "Tidak ada info"
                         discount_percent = 0
                         is_discounted = False
 
-                        if promo_status == "free":
+                        # Only a 0% promo is a giveaway. Epic lists every running
+                        # sale in "promotionalOffers" (LISA was a 60% bundle sale),
+                        # so any promotion used to be reported as free.
+                        if promo_status == "free" or (
+                            total_price.get("discountPrice") == 0 and total_price.get("originalPrice", 0) > 0
+                        ):
                             price_info = "Gratis!"
                             discount_percent = 100
                             is_discounted = True
 
                         # Get regular price info if not free
-                        if price_info == "Tidak ada info":
-                            price_data = game.get("price", {})
-                            if price_data:
-                                total_price = price_data.get("totalPrice", {})
+                        if price_info == "Tidak ada info" and total_price:
+                            original_price = total_price.get("originalPrice", 0)
+                            discount_price = total_price.get("discountPrice", original_price)
 
-                                if total_price:
-                                    original_price = total_price.get("originalPrice", 0)
-                                    discount_price = total_price.get("discountPrice", original_price)
-
-                                    # Calculate discount
-                                    if original_price > 0 and discount_price < original_price:
-                                        discount_percent = int(100 - (discount_price / original_price * 100))
-
-                                        # Format price according to region
-                                        if region.lower() == "id":
-                                            # Convert to IDR (prices are in cents, so divide by 100 first)
-                                            price_info = f"Diskon {discount_percent}% - Rp{int(discount_price / 100 * DEFAULTS.USD_TO_IDR_RATE):,}".replace(
-                                                ",", "."
-                                            )
-                                        else:
-                                            # For non-ID regions, use the standard conversion (divide by 100 for USD)
-                                            price_info = format_price_by_region(
-                                                discount_price / 100, region, discount_percent
-                                            )
-
-                                        is_discounted = True
-                                    else:
-                                        # Not discounted, show regular price
-                                        if region.lower() == "id":
-                                            price_info = (
-                                                f"Rp{int(original_price / 100 * DEFAULTS.USD_TO_IDR_RATE):,}".replace(
-                                                    ",", "."
-                                                )
-                                            )
-                                        else:
-                                            price_info = format_price_by_region(original_price / 100, region)
+                            if original_price > 0 and discount_price < original_price:
+                                discount_percent = int(100 - (discount_price / original_price * 100))
+                                if region.lower() == "id":
+                                    price_info = (
+                                        f"Diskon {discount_percent}% - "
+                                        f"Rp{int(discount_price / 100 * DEFAULTS.USD_TO_IDR_RATE):,}".replace(",", ".")
+                                    )
+                                else:
+                                    price_info = format_price_by_region(discount_price / 100, region, discount_percent)
+                                is_discounted = True
+                            elif original_price > 0:
+                                if region.lower() == "id":
+                                    price_info = f"Rp{int(original_price / 100 * DEFAULTS.USD_TO_IDR_RATE):,}".replace(
+                                        ",", "."
+                                    )
+                                else:
+                                    price_info = format_price_by_region(original_price / 100, region)
 
                         # Skip if not discounted
                         if not is_discounted:
@@ -654,11 +659,13 @@ async def fetch_epic_deals(region, limit=20):
                                 "thumbnail": thumbnail,
                                 "genres": genres,
                                 "discount_percent": discount_percent,
-                                "is_free": promo_status == "free",
-                                "free_until": free_until,
+                                "is_free": price_info == "Gratis!",
+                                "free_until": promo_end if price_info == "Gratis!" else None,
                                 "duration": (
-                                    f"Gratis sampai {_format_iso_date(free_until)}"
-                                    if promo_status == "free" and free_until
+                                    f"Gratis sampai {_format_iso_date(promo_end)}"
+                                    if price_info == "Gratis!" and promo_end
+                                    else f"Promo sampai {_format_iso_date(promo_end)}"
+                                    if promo_status == "discount" and promo_end
                                     else ""
                                 ),
                             }
