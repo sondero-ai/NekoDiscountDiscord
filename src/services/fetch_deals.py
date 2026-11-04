@@ -453,11 +453,12 @@ async def fetch_steam_deals(region, endpoint=None, limit=20):
                             if len(deals) >= limit:
                                 break
 
-                            # Only include games with a discount
-                            discount = game_data.get("discount", 0)
+                            # Only include games with a discount. SteamSpy reports
+                            # discounts (and prices) as strings, so coerce first.
+                            discount = int(game_data.get("discount", 0) or 0)
                             if discount > 0:
                                 # Price is already in USD format from SteamSpy
-                                price = game_data.get("price", 0)
+                                price = float(game_data.get("price", 0) or 0)
                                 price_display = format_price_by_region(price, region, discount)
 
                                 # Extract genres if available

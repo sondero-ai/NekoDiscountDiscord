@@ -82,10 +82,10 @@ class SteamClient(BaseAPIClient):
             if len(deals) >= limit:
                 break
 
-            # Only include games with a discount
-            discount = game_data.get("discount", 0)
+            # SteamSpy reports discounts (and prices) as strings, so coerce first
+            discount = int(game_data.get("discount", 0) or 0)
             if discount > 0:
-                price = game_data.get("price", 0)
+                price = float(game_data.get("price", 0) or 0)
                 price_display = self.format_price_by_region(price, region, discount)
 
                 # Extract genres
