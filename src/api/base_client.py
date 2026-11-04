@@ -12,15 +12,34 @@ from typing import Any
 
 import aiohttp
 
+from src.api.errors import StoreError, StoreRateLimited
 from src.constants.api_endpoints import (
     API_RETRY_COUNT,
     API_RETRY_DELAY_SECONDS,
     API_TIMEOUT_SECONDS,
 )
-from src.utils.logger import logger
+from src.utils.logger import log_event, logger
+
+
+def _parse_retry_after(response: Any) -> float | None:
+    """Read a ``Retry-After`` header defensively; it may be missing or non-numeric."""
+    headers = getattr(response, "headers", None) or {}
+    try:
+        value = headers.get("Retry-After")
+    except AttributeError:
+        return None
+    if value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 class BaseAPIClient(ABC):
+    #: Short store name used in log events and error messages.
+    store: str = "unknown"
+
     """
     Base class for API clients.
 
@@ -62,19 +81,15 @@ class BaseAPIClient(ABC):
         endpoint: str = "",
         params: dict[str, Any] | None = None,
         full_url: str | None = None,
-    ) -> dict | None:
-        """
-        Make GET request with error handling and retry logic.
+    ) -> dict:
+        """Make a GET request and return the decoded JSON body.
 
-        Args:
-            endpoint: API endpoint to append to base_url
-            params: Query parameters for the request
-            full_url: Optional full URL to use instead of base_url + endpoint
-
-        Returns:
-            JSON response as dictionary, or None if request failed
+        Raises:
+            StoreRateLimited: the store answered 429.
+            StoreError: any other non-200 answer, or the attempts ran out.
         """
         url = full_url if full_url else f"{self.base_url}{endpoint}"
+        status: int | None = None
 
         for attempt in range(self.retry_count):
             try:
@@ -84,24 +99,39 @@ class BaseAPIClient(ABC):
                 ):
                     if response.status == 200:
                         return await response.json()
-                    logger.warning(f"API returned status {response.status} for {url}")
-                    # Don't retry on client errors (4xx)
+
+                    status = response.status
+                    if response.status == 429:
+                        retry_after = _parse_retry_after(response)
+                        log_event(logger, f"{self.store}_rate_limited", url=url, retry_after=retry_after)
+                        raise StoreRateLimited(
+                            store=self.store,
+                            detail="store asked us to slow down",
+                            status=response.status,
+                            retry_after=retry_after,
+                        )
                     if 400 <= response.status < 500:
-                        return None
+                        # Our request is wrong: retrying it only wastes the store's time.
+                        raise StoreError(store=self.store, detail="request rejected", status=response.status)
 
+                    logger.warning(f"API returned status {response.status} for {url} (attempt {attempt + 1})")
+
+            except StoreError:
+                raise
             except aiohttp.ClientError as e:
-                logger.error(f"API request failed (attempt {attempt + 1}/{self.retry_count}): {e}")
+                logger.warning(f"API request failed (attempt {attempt + 1}/{self.retry_count}): {e}")
             except TimeoutError:
-                logger.error(f"API request timed out (attempt {attempt + 1}/{self.retry_count}): {url}")
-            except Exception as e:
-                logger.error(f"Unexpected error in API request: {e}")
+                logger.warning(f"API request timed out (attempt {attempt + 1}/{self.retry_count}): {url}")
 
-            # Wait before retrying with exponential backoff
             if attempt < self.retry_count - 1:
                 delay = self.retry_delay * (2**attempt)
                 await asyncio.sleep(delay)
 
-        return None
+        raise StoreError(
+            store=self.store,
+            detail=f"no usable answer after {self.retry_count} attempts",
+            status=status,
+        )
 
     @abstractmethod
     async def fetch_deals(

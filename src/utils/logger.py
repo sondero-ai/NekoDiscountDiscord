@@ -1,6 +1,5 @@
 import asyncio
 import logging
-import os
 import sys
 import traceback
 from datetime import datetime
@@ -8,8 +7,12 @@ from datetime import datetime
 import colorlog
 import discord
 
-# Create logs directory if it doesn't exist
-os.makedirs("logs", exist_ok=True)
+from src.config.paths import PROJECT_ROOT
+
+# Logs live next to the project, not next to whatever the working directory happens to be.
+LOG_DIR = PROJECT_ROOT / "logs"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+LOG_FILE = LOG_DIR / "bot.log"
 
 
 class DiscordLogHandler(logging.Handler):
@@ -108,7 +111,7 @@ color_formatter = colorlog.ColoredFormatter(
 )
 
 # Create file handler
-file_handler = logging.FileHandler("logs/bot.log", encoding="utf-8")
+file_handler = logging.FileHandler(LOG_FILE, encoding="utf-8")
 file_handler.setLevel(logging.INFO)
 
 # Create formatters
@@ -126,7 +129,24 @@ logger.addHandler(discord_handler)
 
 # Log startup message
 logger.info("🚀 Bot NekoDiscount sedang memulai...")
-logger.info("📝 Log akan disimpan di logs/bot.log")
+logger.info(f"📝 Log akan disimpan di {LOG_FILE}")
+
+
+def log_event(target_logger: logging.Logger, event: str, level: int = logging.INFO, **fields: object) -> None:
+    """Log one machine-readable event: ``<name> key=value ...``.
+
+    Events are snake_case, past tense, and carry no emoji, so ``grep store_fetch_failed``
+    during an incident returns exactly the lines worth reading. User-facing text keeps
+    its own style and lives in ``src/locales``.
+    """
+    parts = []
+    for key, value in fields.items():
+        if value is None:
+            continue
+        text = str(value)
+        parts.append(f"{key}={text!r}" if " " in text or "=" in text else f"{key}={text}")
+    message = " ".join([event, *parts])
+    target_logger.log(level, message)
 
 
 def setup_discord_logging(bot, channel_id):

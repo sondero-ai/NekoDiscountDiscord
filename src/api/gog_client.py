@@ -12,12 +12,15 @@ currency, so no FX conversion happens here.
 from typing import Any
 
 from src.api.base_client import BaseAPIClient
+from src.api.errors import StoreSchemaChanged
 from src.constants.api_endpoints import GogAPI
-from src.utils.logger import logger
+from src.utils.logger import log_event, logger
 
 
 class GogClient(BaseAPIClient):
     """API client for the GOG Store catalog."""
+
+    store = "gog"
 
     def __init__(self) -> None:
         super().__init__(base_url=GogAPI.BASE_URL)
@@ -39,31 +42,26 @@ class GogClient(BaseAPIClient):
         Returns:
             Deal dictionaries compatible with :class:`src.models.deal.Deal`.
         """
-        try:
-            url = GogAPI.get_discounted_games_url(region=region, limit=limit, sort=sort)
-            logger.info(f"🔍 Fetching GOG catalog from URL: {url}")
+        url = GogAPI.get_discounted_games_url(region=region, limit=limit, sort=sort)
+        log_event(logger, "gog_fetch_started", url=url, region=region)
 
-            data = await self.get(full_url=url)
-            if not data:
-                return []
+        data = await self.get(full_url=url)
+        if not isinstance(data, dict) or "products" not in data:
+            raise StoreSchemaChanged(store=self.store, detail="catalog payload has no products list", payload=data)
 
-            products = data.get("products", [])
-            logger.info(f"🔍 GOG returned {len(products)} products")
+        products = data.get("products") or []
+        log_event(logger, "gog_catalog_parsed", products=len(products))
 
-            deals: list[dict[str, Any]] = []
-            for product in products:
-                if len(deals) >= limit:
-                    break
-                deal = self._parse_product(product)
-                if deal:
-                    deals.append(deal)
+        deals: list[dict[str, Any]] = []
+        for product in products:
+            if len(deals) >= limit:
+                break
+            deal = self._parse_product(product)
+            if deal:
+                deals.append(deal)
 
-            logger.info(f"✅ Retrieved {len(deals)} discounted deals from GOG")
-            return deals
-
-        except Exception as e:  # noqa: BLE001 - a single store must not break the scan
-            logger.error(f"❌ Error fetching GOG deals: {e}")
-            return []
+        log_event(logger, "gog_fetch_ok", deals=len(deals))
+        return deals
 
     async def fetch_filtered_games(
         self,
@@ -78,26 +76,21 @@ class GogClient(BaseAPIClient):
             limit: Maximum number of results.
             **filters: Extra catalog query parameters, e.g. ``genres=rpg``.
         """
-        try:
-            url = GogAPI.get_filtered_games_url(region=region, limit=limit, **filters)
-            logger.info(f"🔍 Fetching GOG filtered catalog from URL: {url}")
+        url = GogAPI.get_filtered_games_url(region=region, limit=limit, **filters)
+        log_event(logger, "gog_filtered_fetch_started", url=url, region=region)
 
-            data = await self.get(full_url=url)
-            if not data:
-                return []
+        data = await self.get(full_url=url)
+        if not isinstance(data, dict) or "products" not in data:
+            raise StoreSchemaChanged(store=self.store, detail="filtered payload has no products list", payload=data)
 
-            games: list[dict[str, Any]] = []
-            for product in data.get("products", []):
-                if len(games) >= limit:
-                    break
-                game = self._parse_product(product)
-                if game:
-                    games.append(game)
-            return games
-
-        except Exception as e:  # noqa: BLE001
-            logger.error(f"❌ Error fetching GOG filtered games: {e}")
-            return []
+        games: list[dict[str, Any]] = []
+        for product in data.get("products") or []:
+            if len(games) >= limit:
+                break
+            game = self._parse_product(product)
+            if game:
+                games.append(game)
+        return games
 
     def _parse_product(self, product: dict[str, Any]) -> dict[str, Any] | None:
         """Convert one catalog product into a deal dict.

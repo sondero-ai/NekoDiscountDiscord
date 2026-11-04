@@ -10,6 +10,7 @@ import pytest
 from src.api import base_client
 from src.api.base_client import BaseAPIClient
 from src.api.epic_client import EpicClient
+from src.api.errors import StoreError, StoreRateLimited, StoreSchemaChanged
 from src.api.gog_client import GogClient, _to_float
 from src.api.steam_client import SteamClient
 
@@ -94,8 +95,11 @@ class TestBaseClientGet:
         session = patch_session(monkeypatch, [FakeHTTPResponse(404, None)])
         client = ConcreteClient()
 
-        assert await client.get("/missing") is None
-        assert len(session.calls) == 1
+        with pytest.raises(StoreError) as excinfo:
+            await client.get("/missing")
+
+        assert excinfo.value.status == 404
+        assert len(session.calls) == 1  # a rejected request is not worth repeating
 
     async def test_server_error_is_retried_then_succeeds(self, monkeypatch):
         session = patch_session(
@@ -107,30 +111,49 @@ class TestBaseClientGet:
         assert await client.get("/flaky") == {"recovered": True}
         assert len(session.calls) == 2
 
-    async def test_returns_none_after_exhausting_retries(self, monkeypatch):
+    async def test_raises_after_exhausting_retries(self, monkeypatch):
         session = patch_session(monkeypatch, [FakeHTTPResponse(503, None)])
         client = ConcreteClient(retry_count=2)
 
-        assert await client.get("/down") is None
+        with pytest.raises(StoreError) as excinfo:
+            await client.get("/down")
+
+        assert excinfo.value.status == 503
         assert len(session.calls) == 2
 
-    async def test_client_error_exception_is_caught(self, monkeypatch):
+    async def test_rate_limit_is_reported_as_store_rate_limited(self, monkeypatch):
+        session = patch_session(monkeypatch, [FakeHTTPResponse(429, None)])
+        client = ConcreteClient()
+
+        with pytest.raises(StoreRateLimited) as excinfo:
+            await client.get("/limited")
+
+        assert excinfo.value.status == 429
+        assert len(session.calls) == 1
+
+    async def test_client_error_exception_becomes_store_error(self, monkeypatch):
         patch_session(monkeypatch, [aiohttp.ClientConnectionError("boom")])
         client = ConcreteClient(retry_count=2)
 
-        assert await client.get("/broken") is None
+        with pytest.raises(StoreError) as excinfo:
+            await client.get("/broken")
 
-    async def test_timeout_error_is_caught(self, monkeypatch):
+        assert excinfo.value.status is None
+
+    async def test_timeout_error_becomes_store_error(self, monkeypatch):
         patch_session(monkeypatch, [TimeoutError("slow")])
         client = ConcreteClient(retry_count=1)
 
-        assert await client.get("/slow") is None
+        with pytest.raises(StoreError):
+            await client.get("/slow")
 
-    async def test_unexpected_error_is_caught(self, monkeypatch):
+    async def test_unexpected_error_propagates(self, monkeypatch):
+        """A bug in the transport layer is ours to fix, not something to hide."""
         patch_session(monkeypatch, [RuntimeError("weird")])
         client = ConcreteClient(retry_count=1)
 
-        assert await client.get("/weird") is None
+        with pytest.raises(RuntimeError):
+            await client.get("/weird")
 
 
 class TestFormatPriceByRegion:
@@ -233,11 +256,12 @@ class TestSteamClient:
 
         assert len(await client.fetch_deals(region="us", limit=2)) == 2
 
-    async def test_empty_payload_returns_no_deals(self, monkeypatch):
+    async def test_empty_payload_is_a_schema_change(self, monkeypatch):
         client = SteamClient()
         patch_session(monkeypatch, [FakeHTTPResponse(200, None)])
 
-        assert await client.fetch_deals() == []
+        with pytest.raises(StoreSchemaChanged):
+            await client.fetch_deals()
 
     async def test_steamspy_endpoint_parsing(self, monkeypatch):
         client = SteamClient()
@@ -272,7 +296,7 @@ class TestSteamClient:
         patch_session(monkeypatch, [FakeHTTPResponse(200, {})])
         assert await client.get_app_details("42") is None
 
-    async def test_unexpected_error_is_logged_and_swallowed(self, monkeypatch):
+    async def test_unexpected_error_propagates_to_the_pipeline(self, monkeypatch):
         client = SteamClient()
 
         async def boom(**kwargs):
@@ -280,7 +304,8 @@ class TestSteamClient:
 
         monkeypatch.setattr(client, "get", boom)
 
-        assert await client.fetch_deals() == []
+        with pytest.raises(RuntimeError):
+            await client.fetch_deals()
 
 
 EPIC_PAYLOAD = {
@@ -370,17 +395,19 @@ class TestEpicClient:
 
         assert len(await client.fetch_deals(limit=1)) == 1
 
-    async def test_empty_response_returns_empty_list(self, monkeypatch):
+    async def test_empty_response_is_a_schema_change(self, monkeypatch):
         client = EpicClient()
         patch_session(monkeypatch, [FakeHTTPResponse(200, None)])
 
-        assert await client.fetch_deals() == []
+        with pytest.raises(StoreSchemaChanged):
+            await client.fetch_deals()
 
-    async def test_non_200_returns_empty_list(self, monkeypatch):
+    async def test_non_200_raises_store_error(self, monkeypatch):
         client = EpicClient()
         patch_session(monkeypatch, [FakeHTTPResponse(500, None)])
 
-        assert await client.fetch_deals() == []
+        with pytest.raises(StoreError):
+            await client.fetch_deals()
 
     def test_helpers_handle_missing_fields(self):
         client = EpicClient()
@@ -389,14 +416,16 @@ class TestEpicClient:
         assert client._get_genres({}) == "Unknown"
         assert client._get_price_info({}, "us") == ("Tidak ada info", 0, False)
 
-    async def test_unexpected_error_is_swallowed(self, monkeypatch):
+    async def test_unexpected_error_propagates(self, monkeypatch):
         client = EpicClient()
 
         async def boom(**kwargs):
             raise RuntimeError("kaput")
 
         monkeypatch.setattr(client, "get", boom)
-        assert await client.fetch_deals() == []
+
+        with pytest.raises(RuntimeError):
+            await client.fetch_deals()
 
 
 GOG_PAYLOAD = {
@@ -460,15 +489,19 @@ class TestGogClient:
         client = GogClient()
 
         patch_session(monkeypatch, [FakeHTTPResponse(200, None)])
-        assert await client.fetch_deals() == []
-        assert await client.fetch_filtered_games() == []
+        with pytest.raises(StoreSchemaChanged):
+            await client.fetch_deals()
+        with pytest.raises(StoreSchemaChanged):
+            await client.fetch_filtered_games()
 
         async def boom(**kwargs):
             raise RuntimeError("kaput")
 
         monkeypatch.setattr(client, "get", boom)
-        assert await client.fetch_deals() == []
-        assert await client.fetch_filtered_games() == []
+        with pytest.raises(RuntimeError):
+            await client.fetch_deals()
+        with pytest.raises(RuntimeError):
+            await client.fetch_filtered_games()
 
     def test_parse_discount_variants(self):
         assert GogClient._parse_discount({"discount": "-30%"}) == 30

@@ -9,6 +9,7 @@ import importlib
 import aiohttp
 import pytest
 
+from src.api.errors import StoreError
 from src.api.steam_client import SteamClient
 from tests.support import sample_deals
 
@@ -397,15 +398,17 @@ class TestFetchSteamDeals:
         assert deals[0]["title"] == "Spy Game"
         assert "steamspy" in session.calls[0]["url"]
 
-    async def test_non_200_status_returns_empty(self, monkeypatch):
+    async def test_non_200_status_raises(self, monkeypatch):
         patch_session(monkeypatch, [FakeHTTPResponse(500, None)])
 
-        assert await fetch_deals_module.fetch_steam_deals("us") == []
+        with pytest.raises(StoreError):
+            await fetch_deals_module.fetch_steam_deals("us")
 
-    async def test_exception_returns_empty(self, monkeypatch):
+    async def test_exception_propagates(self, monkeypatch):
         patch_session(monkeypatch, [RuntimeError("boom")])
 
-        assert await fetch_deals_module.fetch_steam_deals("us") == []
+        with pytest.raises(RuntimeError):
+            await fetch_deals_module.fetch_steam_deals("us")
 
 
 class TestFetchEpicDeals:
@@ -448,15 +451,17 @@ class TestFetchEpicDeals:
         by_title = {deal["title"]: deal for deal in deals}
         assert by_title["Epic Deal"]["price"].startswith("Diskon 50% - Rp")
 
-    async def test_non_200_status_returns_empty(self, monkeypatch):
+    async def test_non_200_status_raises(self, monkeypatch):
         patch_session(monkeypatch, [FakeHTTPResponse(500, None)])
 
-        assert await fetch_deals_module.fetch_epic_deals("us") == []
+        with pytest.raises(StoreError):
+            await fetch_deals_module.fetch_epic_deals("us")
 
-    async def test_exception_returns_empty(self, monkeypatch):
+    async def test_exception_propagates(self, monkeypatch):
         patch_session(monkeypatch, [RuntimeError("boom")])
 
-        assert await fetch_deals_module.fetch_epic_deals("us") == []
+        with pytest.raises(RuntimeError):
+            await fetch_deals_module.fetch_epic_deals("us")
 
 
 class TestFetchGogDeals:

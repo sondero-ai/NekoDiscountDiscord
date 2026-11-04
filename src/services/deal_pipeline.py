@@ -5,9 +5,12 @@ This module only orchestrates. Parsing lives in ``src.api.*_client``, predicates
 """
 
 import asyncio
+import logging
 import re
+from collections.abc import Awaitable, Callable
 
 from src.api.epic_client import EpicClient
+from src.api.errors import StoreError
 from src.api.gog_client import GogClient
 from src.api.steam_client import SteamClient
 from src.constants.api_endpoints import DEFAULT_THUMBNAIL_URL
@@ -15,7 +18,47 @@ from src.constants.colors import EmbedColors
 from src.constants.emojis import Emojis
 from src.services.deal_filters import apply_genre_filter, get_discount_percentage
 from src.utils.excel_cache import excel_cache
-from src.utils.logger import logger
+from src.utils.logger import log_event, logger
+
+
+async def _fetch_store(
+    name: str,
+    fetcher: Callable[[], Awaitable[list[dict]]],
+    failures: list[dict] | None = None,
+) -> list[dict]:
+    """Run one store fetch and keep a failure from taking the scan down.
+
+    A dead store must not hide the other two, so the fault is logged with its class and
+    status and recorded in ``failures`` for callers that report on scan health.
+    """
+    try:
+        deals = await fetcher()
+    except StoreError as exc:
+        log_event(
+            logger,
+            f"{name}_fetch_failed",
+            level=logging.ERROR,
+            error=type(exc).__name__,
+            status=exc.status,
+            detail=exc.detail,
+        )
+        if failures is not None:
+            failures.append({"store": name, "error": type(exc).__name__, "status": exc.status, "detail": exc.detail})
+        return []
+    except Exception as exc:  # noqa: BLE001 - aggregation point: log and continue with the other stores
+        log_event(
+            logger,
+            f"{name}_fetch_failed",
+            level=logging.ERROR,
+            error=type(exc).__name__,
+            detail=str(exc),
+        )
+        if failures is not None:
+            failures.append({"store": name, "error": type(exc).__name__, "status": None, "detail": str(exc)})
+        return []
+
+    log_event(logger, f"{name}_fetch_ok", deals=len(deals))
+    return deals
 
 
 def sanitize_cache_key(key):
@@ -38,6 +81,7 @@ async def fetch_deals(
     cache_key=None,
     search_term=None,
     discount_filter=None,
+    failures: list[dict] | None = None,
 ):
     """
     Fetch game deals from multiple stores with caching support
@@ -52,9 +96,10 @@ async def fetch_deals(
         cache_key: Key for caching results
         search_term: Search term to filter deals
         discount_filter: Minimum discount percentage
+        failures: Optional list that receives one entry per store that failed
 
     Returns:
-        List of deal dictionaries
+        List of deal dictionaries, possibly partial when a store failed
     """
     try:
         # Sanitize cache key if provided
@@ -68,36 +113,45 @@ async def fetch_deals(
             # pandas IO is blocking: keep it off the event loop
             cached_data = await asyncio.to_thread(excel_cache.get_data, cache_key)
             if cached_data:
-                logger.info(f"✅ Retrieved {len(cached_data)} deals from cache with key '{cache_key}'")
+                log_event(logger, "cache_hit", key=cache_key, deals=len(cached_data))
                 return cached_data
+
+        if cache_key:
+            log_event(logger, "cache_miss", key=cache_key)
 
         # Initialize deals list
         all_deals = []
 
         # Fetch from each store based on filters
-        logger.info(
-            f"🔍 Fetching deals for region: {region}, store_filter: {store_filter}, genre_filter: {genre_filter}, limit: {limit}"
+        log_event(
+            logger,
+            "deals_fetch_started",
+            region=region,
+            store=store_filter,
+            genre=genre_filter,
+            limit=limit,
         )
 
         if not store_filter or store_filter.lower() == "steam":
-            logger.info("🔍 Fetching deals from Steam...")
-            steam_deals = await SteamClient().fetch_deals(region=region, limit=limit, endpoint=steam_endpoint)
-            logger.info(f"✅ Fetched {len(steam_deals)} deals from Steam")
-            all_deals.extend(steam_deals)
+            all_deals.extend(
+                await _fetch_store(
+                    "steam",
+                    lambda: SteamClient().fetch_deals(region=region, limit=limit, endpoint=steam_endpoint),
+                    failures,
+                )
+            )
 
         if not store_filter or store_filter.lower() == "epic":
-            logger.info("🔍 Fetching deals from Epic Games...")
-            epic_deals = await EpicClient().fetch_deals(region=region, limit=limit)
-            logger.info(f"✅ Fetched {len(epic_deals)} deals from Epic Games")
-            all_deals.extend(epic_deals)
+            all_deals.extend(
+                await _fetch_store("epic", lambda: EpicClient().fetch_deals(region=region, limit=limit), failures)
+            )
 
         if not store_filter or store_filter.lower() == "gog":
-            logger.info("🔍 Fetching deals from GOG...")
-            gog_deals = await GogClient().fetch_deals(region=region, limit=limit)
-            logger.info(f"✅ Fetched {len(gog_deals)} deals from GOG")
-            all_deals.extend(gog_deals)
+            all_deals.extend(
+                await _fetch_store("gog", lambda: GogClient().fetch_deals(region=region, limit=limit), failures)
+            )
 
-        logger.info(f"✅ Total deals fetched from all stores: {len(all_deals)}")
+        log_event(logger, "deals_fetched", total=len(all_deals), failed_stores=len(failures or []))
 
         # Apply genre filter if specified
         if genre_filter:
@@ -107,16 +161,26 @@ async def fetch_deals(
         if search_term:
             search_term_lower = search_term.lower()
             filtered_deals = [deal for deal in all_deals if search_term_lower in deal.get("title", "").lower()]
-            logger.info(
-                f"🔍 Applied search term filter '{search_term}': {len(filtered_deals)}/{len(all_deals)} deals match"
+            log_event(
+                logger,
+                "deal_filter_applied",
+                filter="search_term",
+                value=search_term,
+                matched=len(filtered_deals),
+                total=len(all_deals),
             )
             all_deals = filtered_deals
 
         # Apply discount filter if specified
         if discount_filter:
             filtered_deals = [deal for deal in all_deals if deal.get("discount_percent", 0) >= discount_filter]
-            logger.info(
-                f"🔍 Applied discount filter {discount_filter}%: {len(filtered_deals)}/{len(all_deals)} deals match"
+            log_event(
+                logger,
+                "deal_filter_applied",
+                filter="min_discount",
+                value=discount_filter,
+                matched=len(filtered_deals),
+                total=len(all_deals),
             )
             all_deals = filtered_deals
 
@@ -150,20 +214,20 @@ async def fetch_deals(
             store = deal.get("store", "Unknown")
             store_counts[store] = store_counts.get(store, 0) + 1
 
-        logger.info(f"📊 Deals by store: {store_counts}")
+        log_event(logger, "deals_by_store", counts=store_counts)
 
         # Limit results
         if limit and len(all_deals) > limit:
-            logger.info(f"⚙️ Limiting results from {len(all_deals)} to {limit}")
+            log_event(logger, "deals_limited", before=len(all_deals), limit=limit)
             all_deals = all_deals[:limit]
 
         # Cache the results
         if cache_key and all_deals:
             await asyncio.to_thread(excel_cache.save_data, cache_key, all_deals)
-            logger.info(f"💾 Cached {len(all_deals)} deals with key '{cache_key}'")
+            log_event(logger, "cache_stored", key=cache_key, deals=len(all_deals))
 
         return all_deals
 
-    except Exception as e:
-        logger.error(f"❌ Error fetching deals: {e}")
+    except Exception as exc:  # boundary of the pipeline: never raise into a command
+        log_event(logger, "deals_fetch_failed", level=logging.ERROR, error=type(exc).__name__, detail=str(exc))
         return []

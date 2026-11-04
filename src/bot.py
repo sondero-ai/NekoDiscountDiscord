@@ -7,6 +7,7 @@ the :func:`run_bot` entry point used by ``main.py``.
 from __future__ import annotations
 
 import asyncio
+import logging
 import pkgutil
 import traceback
 from pathlib import Path
@@ -20,7 +21,7 @@ from src.constants.emojis import Emojis
 from src.utils.config_manager import config_manager
 from src.utils.embed_styles import BOT_ICON_URL, DIVIDER
 from src.utils.language_manager import language_manager
-from src.utils.logger import logger, setup_discord_logging
+from src.utils.logger import log_event, logger, setup_discord_logging
 from src.utils.rate_limiter import rate_limiter
 from src.utils.theme_manager import setup_theme
 
@@ -233,10 +234,20 @@ class NekoBot(commands.Bot):
             )
             await interaction.response.send_message(embed=error_embed, ephemeral=True)
         else:
-            # Log other errors
+            # Boundary: an unexpected command failure is logged once, with its traceback,
+            # and the user only sees a generic message.
             command_name = interaction.command.name if interaction.command else "unknown"
-            logger.error(f"{Emojis.ERROR} Error executing command {command_name}: {error}")
-            traceback.print_exc()
+            log_event(
+                logger,
+                "command_failed",
+                level=logging.ERROR,
+                command=command_name,
+                user=getattr(interaction.user, "id", None),
+                guild=getattr(interaction.guild, "id", None),
+                error=type(error).__name__,
+                detail=str(error),
+                exc_info=True,
+            )
 
             # Notify user
             try:

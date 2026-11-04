@@ -10,8 +10,9 @@ from datetime import datetime
 from typing import Any
 
 from src.api.base_client import BaseAPIClient
+from src.api.errors import StoreSchemaChanged
 from src.constants.api_endpoints import EpicAPI
-from src.utils.logger import logger
+from src.utils.logger import log_event, logger
 
 
 def format_iso_date(iso_date: str | None) -> str:
@@ -79,6 +80,8 @@ class EpicClient(BaseAPIClient):
     # output stays byte-identical.
     CATALOG_COUNTRY = "US"
 
+    store = "epic"
+
     def __init__(self):
         """Initialize the Epic client with Epic Games Store base URL."""
         super().__init__(base_url=EpicAPI.BASE_URL)
@@ -100,32 +103,29 @@ class EpicClient(BaseAPIClient):
         Returns:
             List of deal dictionaries with title, store, price, etc.
         """
-        try:
-            url = EpicAPI.get_free_games_url(self.CATALOG_COUNTRY)
+        url = EpicAPI.get_free_games_url(self.CATALOG_COUNTRY)
+        log_event(logger, "epic_fetch_started", url=url, region=region)
 
-            logger.info(f"🔍 Fetching Epic Games deals from URL: {url}")
+        data = await self.get(full_url=url)
+        search_store = (data or {}).get("data", {}).get("Catalog", {}).get("searchStore")
+        if not isinstance(search_store, dict) or "elements" not in search_store:
+            raise StoreSchemaChanged(
+                store=self.store,
+                detail="Catalog.searchStore.elements is missing",
+                payload=list((data or {}).get("data", {}))[:20] if isinstance(data, dict) else data,
+            )
 
-            data = await self.get(full_url=url)
-            if not data:
-                return []
+        deals: list[dict[str, Any]] = []
+        for game in search_store.get("elements") or []:
+            if len(deals) >= limit:
+                break
 
-            deals: list[dict[str, Any]] = []
-            elements = data.get("data", {}).get("Catalog", {}).get("searchStore", {}).get("elements", [])
+            deal = self._parse_game(game, region)
+            if deal:
+                deals.append(deal)
 
-            for game in elements:
-                if len(deals) >= limit:
-                    break
-
-                deal = self._parse_game(game, region)
-                if deal:
-                    deals.append(deal)
-
-            logger.info(f"✅ Retrieved {len(deals)} deals from Epic Games")
-            return deals
-
-        except Exception as e:  # noqa: BLE001 - a single store must not break the scan
-            logger.error(f"❌ Error fetching Epic Games deals: {e}")
-            return []
+        log_event(logger, "epic_fetch_ok", deals=len(deals))
+        return deals
 
     def _parse_game(
         self,

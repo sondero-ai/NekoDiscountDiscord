@@ -8,8 +8,9 @@ Steam Store API and SteamSpy API to fetch game deals and discounts.
 from typing import Any
 
 from src.api.base_client import BaseAPIClient
+from src.api.errors import StoreSchemaChanged
 from src.constants.api_endpoints import SteamAPI, SteamSpyAPI
-from src.utils.logger import logger
+from src.utils.logger import log_event, logger
 
 
 class SteamClient(BaseAPIClient):
@@ -19,6 +20,8 @@ class SteamClient(BaseAPIClient):
     Fetches game deals from Steam's featured categories and
     SteamSpy for additional game statistics.
     """
+
+    store = "steam"
 
     def __init__(self):
         """Initialize the Steam client with Steam Store base URL."""
@@ -44,14 +47,9 @@ class SteamClient(BaseAPIClient):
         Returns:
             List of deal dictionaries with title, store, price, etc.
         """
-        try:
-            if endpoint:
-                return await self._fetch_steamspy_deals(region, limit, endpoint)
-            else:
-                return await self._fetch_featured_deals(region, limit)
-        except Exception as e:
-            logger.error(f"❌ Error fetching Steam deals: {e}")
-            return []
+        if endpoint:
+            return await self._fetch_steamspy_deals(region, limit, endpoint)
+        return await self._fetch_featured_deals(region, limit)
 
     async def _fetch_steamspy_deals(
         self,
@@ -71,11 +69,13 @@ class SteamClient(BaseAPIClient):
             List of deal dictionaries
         """
         url = SteamSpyAPI.get_request_url(endpoint)
-        logger.info(f"🔍 Fetching Steam deals from SteamSpy: {url}")
+        log_event(logger, "steam_fetch_started", source="steamspy", url=url, region=region)
 
         data = await self.get(full_url=url)
-        if not data:
-            return []
+        if not isinstance(data, dict) or not data:
+            raise StoreSchemaChanged(
+                store=self.store, detail="steamspy payload is not a non-empty mapping", payload=data
+            )
 
         deals: list[dict[str, Any]] = []
         for app_id, game_data in data.items():
@@ -123,14 +123,18 @@ class SteamClient(BaseAPIClient):
             List of deal dictionaries
         """
         url = SteamAPI.get_featured_url(region)
-        logger.info(f"🔍 Fetching Steam deals from featured: {url}")
+        log_event(logger, "steam_fetch_started", source="featuredcategories", url=url, region=region)
 
         data = await self.get(full_url=url)
-        if not data:
-            return []
+        categories = ["specials", "top_sellers", "new_releases"]
+        if not isinstance(data, dict) or not any(data.get(category) for category in categories):
+            raise StoreSchemaChanged(
+                store=self.store,
+                detail="featuredcategories payload has none of the expected categories",
+                payload=list(data)[:20] if isinstance(data, dict) else data,
+            )
 
         deals: list[dict[str, Any]] = []
-        categories = ["specials", "top_sellers", "new_releases"]
 
         for category in categories:
             category_data = data.get(category, {})
@@ -138,7 +142,7 @@ class SteamClient(BaseAPIClient):
                 continue
 
             items = category_data.get("items", [])
-            logger.info(f"📊 Found {len(items)} items in category '{category}'")
+            log_event(logger, "steam_category_parsed", category=category, items=len(items))
 
             for game in items:
                 if len(deals) >= limit:
