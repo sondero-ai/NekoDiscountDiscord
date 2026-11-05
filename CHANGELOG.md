@@ -95,6 +95,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tools/probe_steam_source.py` — re-runnable comparison of the featured endpoint against the
   store search (the measurement behind `docs/STEAM_SOURCE_BLUEPRINT.md`).
 
+### Fixed
+- **Notification dedupe survives a restart.** `services/notification_state.py` persists what was
+  already announced (free-game titles per region, wishlist timestamps, all-time-low markers) to
+  `data/notification_state.json`, written atomically and loaded at construction. Previously the
+  state was in-memory only and the check loop runs immediately at startup, so every restart
+  re-announced the same free game — measured on 2026-11-05: six identical
+  `New Free Games Available!` messages for `Sorry We're Closed`, each pinging the subscriber. The
+  per-region free-game set is also fixed: one shared set let the last region checked overwrite the
+  others. A missing or corrupt file resets the state rather than raising.
+
 ## [2.1.0] - 2026-11-04
 
 ### Changed

@@ -156,6 +156,8 @@ and closes inside two ticks (30 minutes) can be missed. The daily push remains t
 | `deal_filter_applied` | `search_term` / `genre` / `min_discount` / `tier` filter, matched vs total |
 | `cache_hit` / `cache_miss` / `cache_stored` | cache decisions, with key and deal count |
 | `cache_recovered` | the sqlite file was corrupt, quarantined and rebuilt |
+| `notification_state_unreadable` / `notification_state_invalid` | the dedupe file is corrupt or the wrong shape; the bot starts with an empty state and re-announces the current free games once |
+| `notification_state_save_failed` | dedupe state could not be written (disk/permissions); dedupe then only works until the next restart |
 | `cache_cleared` | cache emptied (e.g. after a region change) |
 | `gateway_heartbeat` (healthcheck) | age of the last heartbeat |
 | `heartbeat_write_failed` | heartbeat could not be written; check `data/` permissions |
@@ -203,11 +205,14 @@ sudo systemctl restart neko-discount
 
 State that matters: `data/config.json`, `data/user_settings.json`,
 `data/global_settings.json`, `data/wishlists.json`, `data/feedback.json`,
-`data/price_history.json`. The cache (`data/deals_cache.sqlite3`) is disposable.
+`data/price_history.json`, `data/notification_state.json`,
+`data/free_giveaway_state.json`. The cache (`data/deals_cache.sqlite3`) is disposable, and so is
+`notification_state.json` in a pinch — losing it re-announces the current free games once.
 
 ```bash
 tar czf ~/neko-state-$(date +%F).tgz -C /home/boxd/projects/neko-discount/data \
-  config.json user_settings.json global_settings.json wishlists.json feedback.json price_history.json
+  config.json user_settings.json global_settings.json wishlists.json feedback.json price_history.json \
+  notification_state.json free_giveaway_state.json
 ```
 
 Stop the unit before restoring, and keep the previous `data/` as

@@ -10,6 +10,7 @@ from src.services.notification_sender import (
     send_free_games,
     send_wishlist_discount,
 )
+from src.services.notification_state import NotificationState
 from src.services.price_history import get_price_history, is_all_time_low
 from src.utils.config_manager import config_manager
 from src.utils.logger import logger
@@ -21,9 +22,10 @@ class NotificationService:
     def __init__(self, bot):
         self.bot = bot
         self.subscribed_users = {}  # user_id -> {channel_id, region, etc}
-        self.prev_free_games = set()  # Set of game titles that were free in the last check
-        self.wishlist_notified = {}  # user_id -> {game_title -> last_notified_timestamp}
-        self.all_time_low_notified = set()  # Set of game IDs that have been notified for all-time low
+        # Dedupe state on disk: an in-memory set meant every restart re-announced the games
+        # that were already free (six identical pings in one morning, one per restart).
+        self.state = NotificationState()
+        self.state.prune()
         self.load_subscriptions()
 
     def load_subscriptions(self):
@@ -137,8 +139,9 @@ class NotificationService:
                 # Get set of current free game titles
                 current_free_game_titles = {game.get("title", "") for game in free_games}
 
-                # Find new free games (not in previous check)
-                new_free_games = [game for game in free_games if game.get("title", "") not in self.prev_free_games]
+                # Find new free games (not announced before this process started)
+                already_known = self.state.known_free_games(region)
+                new_free_games = [game for game in free_games if game.get("title", "") not in already_known]
 
                 if new_free_games:
                     logger.info(f"✅ Found {len(new_free_games)} new free games for region {region}")
@@ -148,13 +151,10 @@ class NotificationService:
                         if user_data.get("region") == region and "free" in user_data.get("types", []):
                             await self.send_free_games_notification(user_id, new_free_games)
 
-                # Update previous free games set for this region
-                # Only store the last 100 games to prevent unbounded growth
-                self.prev_free_games = current_free_game_titles
-                if len(self.prev_free_games) > 100:
-                    # Convert to list, trim, and convert back to set
-                    free_games_list = list(self.prev_free_games)
-                    self.prev_free_games = set(free_games_list[-100:])
+                # Remember what this region has, so the next check (and the next process)
+                # sees only genuinely new titles. Kept per region: one shared set meant the
+                # last region checked overwrote the others.
+                self.state.remember_free_games(region, current_free_game_titles)
 
         except Exception as e:
             logger.error(f"❌ Error checking for free games: {e}")
@@ -188,11 +188,10 @@ class NotificationService:
 
                             game_store = wishlist_item.get("store", "").lower()
 
-                            # Skip if already notified recently (within 7 days)
-                            last_notified = self.wishlist_notified.get(user_id, {}).get(game_title, 0)
+                            # Skip if already notified recently (within 7 days, across restarts)
                             now = datetime.datetime.now().timestamp()
 
-                            if now - last_notified < 7 * 24 * 60 * 60:  # 7 days in seconds
+                            if self.state.is_wishlist_notified_recently(user_id, game_title, now=now):
                                 continue
 
                             # Fetch current price data
@@ -214,10 +213,8 @@ class NotificationService:
                                             )
 
                                             if notification_sent:
-                                                # Update notification timestamp
-                                                if user_id not in self.wishlist_notified:
-                                                    self.wishlist_notified[user_id] = {}
-                                                self.wishlist_notified[user_id][game_title] = now
+                                                # Update notification timestamp on disk
+                                                self.state.mark_wishlist_notified(user_id, game_title, when=now)
                                                 logger.info(
                                                     f"✅ Updated notification timestamp for {game_title} for user {user_id}"
                                                 )
@@ -257,8 +254,8 @@ class NotificationService:
                 for deal in deals:
                     game_id = f"{deal.get('title', '')}-{deal.get('store', '')}"
 
-                    # Skip if already notified for this game
-                    if game_id in self.all_time_low_notified:
+                    # Skip if already notified for this game (marker survives restarts)
+                    if self.state.is_all_time_low_notified(game_id):
                         continue
 
                     # Get price history
@@ -273,14 +270,8 @@ class NotificationService:
                             if user_data.get("region") == region and "all_time_low" in user_data.get("types", []):
                                 await self.send_all_time_low_notification(user_id, deal, price_history)
 
-                        # Mark as notified
-                        self.all_time_low_notified.add(game_id)
-
-                        # Limit the size of the notified set to prevent memory issues
-                        if len(self.all_time_low_notified) > 1000:
-                            # Convert to list, remove oldest entries, convert back to set
-                            notified_list = list(self.all_time_low_notified)
-                            self.all_time_low_notified = set(notified_list[-500:])
+                        # Mark as notified; the store trims itself
+                        self.state.mark_all_time_low_notified(game_id)
 
         except Exception as e:
             logger.error(f"❌ Error checking all-time low prices: {e}")

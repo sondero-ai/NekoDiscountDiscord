@@ -3,6 +3,7 @@
 import asyncio
 import importlib
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import discord
 import pytest
@@ -17,14 +18,13 @@ deal_module = importlib.import_module("src.models.deal")
 
 
 @pytest.fixture
-def service():
+def service(tmp_path):
     bot = FakeBot(channels=[FakeChannel(channel_id=1000)])
     instance = notification_module.NotificationService(bot)
     # The real config may carry subscriptions; tests start from a clean slate.
     instance.subscribed_users = {}
-    instance.prev_free_games = set()
-    instance.wishlist_notified = {}
-    instance.all_time_low_notified = set()
+    # Each test gets its own dedupe state: the real one is a file on disk.
+    instance.state = notification_module.NotificationState(Path(tmp_path) / "notification_state.json")
     return instance
 
 
@@ -110,7 +110,7 @@ class TestSubscriptions:
 class TestCheckFreeGames:
     async def test_notifies_only_new_games(self, service, monkeypatch):
         service.subscribed_users = {"1": {"channel_id": 1000, "region": "us", "types": ["free"]}}
-        service.prev_free_games = {"Old Game"}
+        service.state.remember_free_games("us", {"Old Game"})
         sent = []
 
         async def fake_fetch(region):
@@ -125,7 +125,7 @@ class TestCheckFreeGames:
         await service.check_free_games()
 
         assert sent == [("1", ["New Game"])]
-        assert service.prev_free_games == {"Old Game", "New Game"}
+        assert service.state.known_free_games("us") == {"Old Game", "New Game"}
 
     async def test_skips_region_without_free_games(self, service, monkeypatch):
         service.subscribed_users = {"1": {"channel_id": 1000, "region": "us", "types": ["free"]}}
@@ -137,7 +137,7 @@ class TestCheckFreeGames:
 
         await service.check_free_games()
 
-        assert service.prev_free_games == set()
+        assert service.state.known_free_games("us") == set()
 
     async def test_ignores_users_not_subscribed_to_free(self, service, monkeypatch):
         service.subscribed_users = {"1": {"channel_id": 1000, "region": "us", "types": ["wishlist"]}}
@@ -158,7 +158,7 @@ class TestCheckFreeGames:
 
     async def test_previous_set_is_trimmed(self, service, monkeypatch):
         service.subscribed_users = {"1": {"channel_id": 1000, "region": "us", "types": []}}
-        service.prev_free_games = {f"old-{index}" for index in range(120)}
+        service.state.remember_free_games("us", {f"old-{index}" for index in range(120)})
 
         async def fake_fetch(region):
             return [{"title": f"game-{index}"} for index in range(110)]
@@ -167,7 +167,7 @@ class TestCheckFreeGames:
 
         await service.check_free_games()
 
-        assert len(service.prev_free_games) == 100
+        assert len(service.state.known_free_games("us")) == 100
 
     async def test_fetch_error_is_logged(self, service, monkeypatch):
         service.subscribed_users = {"1": {"channel_id": 1000, "region": "us", "types": ["free"]}}
@@ -228,12 +228,12 @@ class TestCheckWishlistDiscounts:
         await service.check_wishlist_discounts()
 
         assert notified == [("1", "Hades")]
-        assert "Hades" in service.wishlist_notified["1"]
+        assert service.state.wishlist_notified_at("1", "Hades") > 0
 
     async def test_skips_recently_notified_games(self, service, monkeypatch):
         service.subscribed_users = {"1": {"channel_id": 1000, "region": "us", "types": ["wishlist"]}}
         wishlist_module.wishlist_manager.wishlists = {"1": [{"title": "Hades", "store": "steam"}]}
-        service.wishlist_notified = {"1": {"Hades": datetime.now().timestamp()}}
+        service.state.mark_wishlist_notified("1", "Hades", when=datetime.now().timestamp())
         calls = []
 
         async def fake_fetch(*args, **kwargs):
@@ -250,7 +250,7 @@ class TestCheckWishlistDiscounts:
         service.subscribed_users = {"1": {"channel_id": 1000, "region": "us", "types": ["wishlist"]}}
         wishlist_module.wishlist_manager.wishlists = {"1": [{"title": "Hades", "store": "steam"}]}
         stale = (datetime.now() - timedelta(days=30)).timestamp()
-        service.wishlist_notified = {"1": {"Hades": stale}}
+        service.state.mark_wishlist_notified("1", "Hades", when=stale)
         calls = []
 
         async def fake_fetch(*args, **kwargs):
@@ -330,11 +330,11 @@ class TestCheckAllTimeLow:
         await service.check_all_time_low_prices()
 
         assert sent == [("1", "Hades")]
-        assert "Hades-Steam" in service.all_time_low_notified
+        assert service.state.is_all_time_low_notified("Hades-Steam") is True
 
     async def test_already_notified_games_are_skipped(self, service, monkeypatch):
         service.subscribed_users = {"1": {"channel_id": 1000, "region": "us", "types": ["all_time_low"]}}
-        service.all_time_low_notified = {"Hades-Steam"}
+        service.state.mark_all_time_low_notified("Hades-Steam")
         history_calls = []
 
         async def fake_fetch(*args, **kwargs):

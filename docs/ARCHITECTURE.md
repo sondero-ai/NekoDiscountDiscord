@@ -86,6 +86,21 @@ Every writable file goes through `src/config/paths.py`:
 data_file("config.json")  ->  $NEKO_DATA_DIR/config.json  (default: <project>/data/config.json)
 ```
 
+State files that must outlive a restart, all JSON written atomically (`tmp` + `os.replace`):
+
+| File | Holds | Written by |
+| --- | --- | --- |
+| `notification_state.json` | what was already announced: free-game titles per region, wishlist notification timestamps, all-time-low markers | `services/notification_state.py`, on every change |
+| `free_giveaway_state.json` | Steam app ids already announced by the free-to-keep watcher | `tools/free_giveaway_watch.py` |
+| `gateway_heartbeat.json` | last gateway heartbeat (read by the healthcheck) | `utils/heartbeat.py` |
+
+Anything a user is told twice is a defect, and a process restart happens on every deploy, so
+dedupe state never lives in memory: `NotificationService` keeps it in
+`data/notification_state.json`. Before this file existed, each boot treated the currently free
+games as new — six identical `New Free Games Available!` pings in one morning, one per restart
+(the check loop runs immediately at startup, before its first sleep). A missing or corrupt state
+file resets the dedupe instead of raising: losing the record must never stop a real notification.
+
 `main.py` creates the directory, then migrates state files left in the working
 directory by older releases: copy, size-check, then move the original into
 `data/backup-<timestamp>/`. `.env` is also resolved by absolute path, so

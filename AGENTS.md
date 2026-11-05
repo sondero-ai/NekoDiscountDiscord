@@ -145,6 +145,10 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
 - Tiers are per store: `src/models/tiers.py` holds both scales (Steam 100k/10k/1k review counts,
   GOG 10k/2k/500 plus a rating floor of 35). GOG carries a tier for ordering and display, but
   `apply_quality_filter` only drops Steam rows — GOG's page sits entirely inside Steam's long tail.
+- Anything the bot announces repeatedly keeps its dedupe state in a JSON file under `data/`
+  (`services/notification_state.py`, written atomically, loaded at construction). In-memory
+  dedupe means a deploy re-announces everything: the notification check loop runs immediately at
+  startup, so six restarts produced six identical pings before this rule existed.
 - Message rows are built by `notification_formatter.deal_row` and nothing else: `/cek`, the
   daily push and the notification embeds all call it, so a new surface must not hand-roll a
   second layout. Placeholders (`Tidak ada info`, `Unknown`) are dropped, never printed.
