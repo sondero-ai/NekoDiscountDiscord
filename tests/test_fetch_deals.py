@@ -385,7 +385,7 @@ class TestFetchSteamDeals:
     async def test_featured_payload(self, monkeypatch):
         patch_session(monkeypatch, [FakeHTTPResponse(200, STEAM_FEATURED_PAYLOAD)])
 
-        deals = await fetch_deals_module.fetch_steam_deals("us")
+        deals = await fetch_deals_module.fetch_steam_deals("us", source="featured")
 
         assert [deal["title"] for deal in deals] == ["Special", "Seller"]
         assert deals[0]["genres"] == "RPG"

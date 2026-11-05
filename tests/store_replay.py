@@ -13,8 +13,16 @@ import aiohttp
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 # Marker that identifies which fixture serves a URL.
-# Ordered: region-specific markers must win over the generic ones.
+# Ordered: the most specific markers must win over the generic ones. Steam search URLs
+# also contain "cc=id"/"featuredcategories"-adjacent markers, so every search marker has
+# to precede "cc=id".
 ROUTE_MARKERS = {
+    "maxprice=free&sort_by=Discount_DESC&infinite=1&cc=id": "steam_search_free_id.json",
+    "maxprice=free&sort_by=Discount_DESC&infinite=1&cc=us": "steam_search_free_us.json",
+    "sort_by=Discount_DESC&infinite=1&cc=id": "steam_search_discount_id.json",
+    "sort_by=Discount_DESC&infinite=1&cc=us": "steam_search_discount_us.json",
+    "sort_by=Reviews_DESC&infinite=1&cc=id": "steam_search_reviews_id.json",
+    "sort_by=Reviews_DESC&infinite=1&cc=us": "steam_search_reviews_us.json",
     "cc=id": "steam_featured_id.json",
     "countryCode=ID": "gog_catalog_id.json",
     "featuredcategories": "steam_featured_us.json",
@@ -87,6 +95,33 @@ def patch_http(monkeypatch) -> list[ReplaySession]:
 
 def load_expected() -> dict:
     return json.loads((FIXTURES_DIR / "expected_deals.json").read_text())
+
+
+def scenario_calls(module) -> dict[str, object]:
+    """Every replay scenario, shared by the golden test and the golden updater.
+
+    ``module`` is ``src.services.deal_pipeline``; keeping one table means the test and
+    the tool can never drift apart.
+    """
+
+    def call(name):
+        return lambda: getattr(module, name)()
+
+    return {
+        "steam_search_us": call("fetch_steam_deals"),
+        "steam_search_id": lambda: module.fetch_steam_deals("id"),
+        "steam_featured_us": lambda: module.fetch_steam_deals("us", source="featured"),
+        "steam_featured_id": lambda: module.fetch_steam_deals("id", source="featured"),
+        "steam_free_us": call("fetch_steam_free_specials"),
+        "steam_free_id": lambda: module.fetch_steam_free_specials("id"),
+        "steam_steamspy_top100_us": lambda: module.fetch_steam_deals("us", endpoint="top100in2weeks"),
+        "epic_free_us": call("fetch_epic_deals"),
+        "epic_free_id": lambda: module.fetch_epic_deals("id"),
+        "gog_catalog_us": call("fetch_gog_deals"),
+        "gog_catalog_id": lambda: module.fetch_gog_deals("id"),
+        "pipeline_us": lambda: module.fetch_deals(region="us", limit=50),
+        "pipeline_id": lambda: module.fetch_deals(region="id", limit=50),
+    }
 
 
 def dump_expected(data: dict) -> str:

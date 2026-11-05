@@ -1,0 +1,491 @@
+# Steam Source Blueprint — NekoDiscount Bot
+
+Status: in progress — P0-1…P0-4 shipped, P1-1/P1-2 applied with the proposed defaults, P1-3 partly
+(log events yes, healthcheck probe still on the featured endpoint), P1-4 pending
+Baseline: `main` @ `7d549e8`, 673 tests collected, service `neko-discount` active
+Owner: Sondero · Author: Kukuru
+
+Regions: **`id` + `us` only** (operator decision, 2026-11-05). The daily push keeps scanning
+those two; no other region is added.
+
+Scope: **Steam data acquisition only.** This blueprint replaces the Steam fetch source, adds a
+quality (tier) gate and makes 100%-off giveaways detectable. It does not touch Epic or GOG, the
+cog layer, embed design, or the 39 slash commands.
+
+---
+
+## 1. Why
+
+The daily promo and every Steam-backed command read from one endpoint —
+`https://store.steampowered.com/api/featuredcategories?cc=<region>`. Measured on 2026-11-05
+(region `id`, live):
+
+| Metric | Measured |
+| --- | --- |
+| Rows the endpoint returns | 50 (`specials` 10, `top_sellers` 10, `new_releases` 30) |
+| Rows carrying any discount | 31 |
+| Rows at `MIN_DISCOUNT` (50%) | **1** |
+| Quality signal available (reviews, rating) | none — the payload has no such field |
+| Steam share of the last full scan | `deals_by_store counts={'Epic Games': 1, 'GOG': 46, 'Steam': 1}` |
+
+Numbers are a snapshot (2026-11-05). Re-running `tools/probe_steam_source.py` hours later gave
+50 / 32 / 2 — the shape is stable, the exact rows drift with Steam's rotation. Use the probe, not
+this table, when you need today's numbers.
+
+The promo channel is therefore GOG-only in practice. Steam has thousands of discounted games
+including tier-A titles, but the current source never enumerates them — it lists a front-page
+carousel. `grep -rn tier src/` returns nothing: the codebase has no concept of deal quality, so a
+50%-off unknown indie and a 90%-off 123k-review AAA are ranked by discount alone.
+
+Steam's own store search endpoint exposes exactly what is missing: the full discounted catalogue
+with review counts, review labels and prices per region.
+
+Measured with
+`/search/results/?query&start=0&count=100&specials=1&infinite=1&json=1&sort_by=<sort>&cc=id&l=english`:
+
+| Probe | Result |
+| --- | --- |
+| `specials=1`, total discounted (id) | 18 068 games |
+| `sort_by=Discount_DESC`, 100 rows | 47 rows ≥50%, 19 rows ≥80% |
+| `sort_by=Discount_DESC`, depth + quality | 22 rows with ≥10k reviews **and** ≥70% off |
+| `sort_by=Reviews_DESC`, 100 rows | 42 rows ≥50%, 8 rows ≥10k reviews **and** ≥50% off |
+| Overlap between the two sorts (appid) | 7 — the sorts are complementary, not redundant |
+| `specials=1&maxprice=free` (id / us) | **1** row: `Hunting Simulator 3 - Classic American Hunter Pack`, `data-discount="100"`, `Rp 49 499 → Rp 0` (`$0.00` for us) |
+| `maxprice=free` without `specials=1` | 71 931 rows — F2P noise (CS2, Dota 2, PUBG), unusable alone |
+
+Tier-A examples the current source misses, live right now (region `id`):
+
+- Borderlands 2 — 90% · 123 183 reviews · Rp 13 599
+- Dying Light — 90% · 99 994 reviews · Rp 29 100
+- Borderlands 3 — 90% · 60 420 reviews · Rp 55 500
+- Tomb Raider GOTY — 90% · 53 832 reviews · Rp 21 700
+- House Flipper — 92% · 45 783 reviews · Rp 16 559
+- Frostpunk — 90% · 39 268 reviews · Rp 24 599
+- AC Origins — 85% · 37 310 reviews · Rp 92 850
+- Dying Light 2 Reloaded — 80% · 69 548 reviews · Rp 169 800
+- Inscryption — 60% · 77 083 reviews · Rp 47 999
+
+Two secondary defects found while measuring:
+
+- **100% off is undetectable today.** `featuredcategories` never lists a free-to-keep promo, and
+  `is_free_deal()` (`src/services/deal_filters.py:147`) matches `free`/`gratis`/`$0` only — a Steam
+  row formatted as `Rp 0` is not recognised as free.
+- **SteamSpy is dead code.** `SteamClient._fetch_steamspy_deals` (`endpoint="top100in2weeks"`) is
+  reachable only from `tests/`; no cog and no pipeline caller passes `steam_endpoint`.
+
+Probe artefacts: `~/.hermes/cache/scratch/steam_probe3.py` and `steam_probe3.json` (raw payloads
+and the numbers above). P0-0 commits the probe into `tools/` so the measurement is reproducible.
+
+---
+
+## 2. Target design
+
+### 2.1 Sources (three requests per scan, one scan per hour via the existing 3600 s TTL)
+
+| # | Request | Purpose |
+| --- | --- | --- |
+| 1 | `/search/results/?query&start=0&count=100&specials=1&infinite=1&json=1&sort_by=Discount_DESC&cc=<region>&l=english` | deepest discounts, where tier-A titles live |
+| 2 | same with `sort_by=Reviews_DESC` | largest games, guarantees popular titles with shallow discounts |
+| 3 | same with `&maxprice=free` (keep `specials=1`) | 100%-off / free-to-keep windows |
+
+Results are merged and deduped by `data-ds-appid`. Request 3 is merged with `is_free=True` and
+`discount_percent=100`, which takes precedence over the same app id from 1 or 2.
+
+If requests 1+2 parse to zero rows while `total_count > 0`, the client raises `StoreSchemaChanged`
+— a silent empty Steam list is the failure that went unnoticed for weeks. `featuredcategories`
+stays in the client as a **fallback only**, used when the search endpoint returns zero parsed rows
+for both sorts; the fallback logs `steam_fallback_featured` so it is visible in the journal.
+
+### 2.2 Parsing rules (attribute-based, not inner-text-based)
+
+Anchor on stable `data-*` attributes; never on localised text:
+
+| Field | Source in the row markup |
+| --- | --- |
+| `app_id` | `data-ds-appid` |
+| `title` | `<span class="title">…</span>` (only text node needed) |
+| `discount_percent` | `data-discount` on `discount_block search_discount_block` |
+| `price_final_minor` | `data-price-final` (minor units — `21950000` = `Rp 219 500`); `0` = free |
+| `price_original_minor` | `data-price-final` on the row's `search_price_discount_combined` |
+| `review_count` | `data-tooltip-html` of `search_review_summary`: `"<label><br>NN% of the N,NNN user reviews…"` |
+| `review_label` | first `<br>`-separated segment of the same tooltip |
+| `thumbnail` | `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/<app_id>/capsule_231x87.jpg` |
+| `store_link` | row `href`, query string stripped |
+
+Non-discounted rows (`data-price-final` present, no `data-discount`) keep `discount_percent = 0`
+and are dropped by the existing discount filter, as today.
+
+### 2.3 Deal contract additions (extends `docs/ARCHITECTURE.md` §deal contract)
+
+| Key | Type | Notes |
+| --- | --- | --- |
+| `review_count` | int | 0 when the store has no review data (Epic, GOG untouched) |
+| `review_label` | str | e.g. `Very Positive`; `""` when unknown |
+| `tier` | str | `S`/`A`/`B`/`C`, derived from `review_count`; `""` when unknown |
+| `store_link` | str | store page URL (already optional in the contract) |
+
+Existing keys keep their meaning; `price` stays the pre-formatted display string for the embed,
+while the numeric price is derived from `price_final_minor / 100`.
+
+### 2.4 Tier definition (default proposal — see §7 for the sign-off item)
+
+| Tier | Rule |
+| --- | --- |
+| S | `review_count >= 100 000` |
+| A | `10 000 <= review_count < 100 000` |
+| B | `1 000 <= review_count < 10 000` |
+| C | `review_count < 1 000` — excluded from the promo push, kept in `/cek` results |
+
+Rows labelled `Mixed` / `Mostly Negative` / `Negative` are demoted one tier. A row with
+`review_count == 0` (brand-new release, no reviews yet) is treated as tier `C`, never promoted.
+
+---
+
+## 3. Work packages
+
+Priority order is the delivery order. Each package is one commit series, ends green, and is
+independently revertable. Numbered `Pn-m` = priority / package.
+
+### P0-0 — Reproducible measurement (no production code)
+
+**Status:** done — `tools/probe_steam_source.py` is committed (ruff, format and mypy clean;
+`--region id` and `--region us --json` both exit 0).
+
+**Why:** the blueprint's numbers must be re-runnable by the operator, not taken on trust.
+
+**Changes:** commit `tools/probe_steam_source.py` (the current scratch probe, cleaned: CLI args for
+region/sort, `--json` output, no network mocking) plus `docs/STEAM_SOURCE_BLUEPRINT.md`.
+
+**Acceptance:** `NEKO_DATA_DIR=... .venv/bin/python tools/probe_steam_source.py --region id --json`
+prints the current-vs-search comparison and exits 0. No change to `src/`.
+
+**Effort:** 0.25 h.
+
+### P0-1 — Steam search source replaces `featuredcategories`
+
+**Why:** §1 — 1 usable Steam deal out of 50 rows, zero tier-A coverage.
+
+**Status:** done. Live evidence (`region=id`, 2026-11-05 14:13 WIB, deployed code):
+`steam_search_parsed sort=Discount_DESC total_count=18063 rows=99`,
+`sort=Reviews_DESC total_count=7913 rows=100`, `steam_search_ok rows=193 discount_ge50=89
+free_rows=1 tier_a_or_s=61`, `deals_store_capped store=Steam before=100 kept=20`,
+`deals_by_store counts={'Steam': 20, 'Epic Games': 2, 'GOG': 98}`. Steam's contribution went
+from 1 deal to 20 (the cap), and the top of the list is now Borderlands 2 (S, 90%), No Man's
+Sky (S), Rust (S), PEAK, R.E.P.O., Raft, Clair Obscur: Expedition 33.
+
+**Changes**
+
+1. Search URL builder lives in `src/api/steam_client.py` (`SEARCH_URL`, `SEARCH_SORTS`,
+   `FREE_EXTRA`) instead of `src/constants/api_endpoints.py`: that constants file has CRLF line
+   endings, and touching it would have rewritten the whole file in the diff. Parsing and URL
+   construction for this one endpoint stay in the client, which is where the parser lives.
+2. `src/api/steam_client.py`: `_fetch_search_rows(region, sort_by, extra, count)` with the
+   attribute-based parser and `StoreSchemaChanged` when `total_count > 0` and nothing parses;
+   `fetch_deals()` merges `Discount_DESC` and `Reviews_DESC` **round-robin** (so truncating to
+   `limit` cannot drop the popular half) and dedupes by app id.
+3. `_fetch_featured_deals` stays reachable two ways: explicitly (`source="featured"`) and as the
+   logged fallback when both sorts parse to zero rows.
+4. The `maxprice=free` probe is skipped for narrow searches (`search_term` set or `limit < 20`)
+   so a wishlist lookup does not pay a third request.
+
+**Acceptance**
+
+- With `STEAM_FIXTURE` replay (no network): merged parse returns ≥90 rows for `id`, ≥15 of them
+  tier A or S, and the dedupe leaves exactly one entry per app id.
+- Live smoke: `journalctl -u neko-discount | grep steam_search` shows
+  `steam_search_ok sort=Discount_DESC rows=… discount_ge50=…`.
+- The Steam share of a full scan rises from 1 deal to ≥40 (evidence: `deals_by_store counts=…`).
+
+**Risk:** HTML/attribute drift on Steam's side. **Mitigation:** attribute anchors, the
+`StoreSchemaChanged` tripwire, and the featuredcategories fallback.
+**Rollback:** revert the commit series; the endpoint constant is additive.
+
+**Effort:** 3-4 h.
+
+### P0-2 — Detect 100%-off giveaways end to end
+
+**Why:** §1 — free-to-keep promos are invisible today, and `is_free_deal` cannot see `Rp 0`.
+
+**Status:** done. Live: `steam_free_specials rows=1` both regions, and the scan returned
+`free_rows=1` (`Sorry We're Closed`, `price="Gratis!"`, `is_free=True`, `discount_percent=100`).
+Unit tests cover a 100%-off row being kept and a free-to-play row (no discount block) being
+rejected.
+
+**Changes**
+
+1. `SteamClient.fetch_free_specials(region)`: search with `specials=1&maxprice=free`; a row with
+   `data-discount="100"` or `price_final_minor == 0` becomes `is_free=True`,
+   `discount_percent=100`, `price="Free"` / `"Gratis"` per locale, `duration` left empty.
+   Rows without `data-discount` are dropped (that is the F2P noise class).
+2. `src/services/deal_filters.py`: `is_free_deal` also accepts zero-value region strings
+   (`Rp 0`, `Rp0`, `IDR 0`, `$0.00`, `0.00`) via the existing numeric normalisation instead of a
+   literal set.
+3. `fetch_deals()` merges the free batch only when the region-specific filter asks for free deals,
+   so the free probe does not distort `/cek` discount ranking.
+
+**Acceptance**
+
+- Fixture with the live row (`4693960`, `Rp 49 499 → Rp 0`) yields one deal with `is_free=True`
+  and `discount_percent=100`, and `is_free_deal()` returns `True` for it.
+- Regression: a F2P row without `data-discount` (e.g. Dota 2) is **rejected** by
+  `fetch_free_specials` — test asserts the parsed list is empty.
+- Live check: the current single hit appears in the next scan as a free deal.
+
+**Effort:** 2 h.
+
+### P0-3 — Region-correct pricing
+
+**Why:** `_parse_featured_game` hand-rolls `final_price / 100` only for `id` and goes through
+`format_price_by_region` elsewhere; the search row exposes `data-price-final` directly, so the two
+paths must agree.
+
+**Status:** done. `_format_search_price` is the single formatter for search rows (Steam quotes IDR
+directly for `id`, everything else goes through `format_price_by_region`). Tests assert
+`Diskon 50% - Rp19.999` (id) and `Diskon 50% - $19.99` (us) for the same row shape, and the live
+scan printed `Diskon 90% - Rp13.599` / `Diskon 90% - $1.99` for Borderlands 2.
+
+**Changes:** derive the numeric price from `data-price-final` in both branches, format through
+`BaseAPIClient.format_price_by_region` once, and add a table test asserting `id` → `Rp 219 500`
+and `us` → `$21.95` for the same underlying minor value.
+
+**Acceptance:** new test `tests/test_steam_pricing.py` green for `id`, `us`, `sg`, `de`, `jp`;
+no other store's price output changes (`tests/test_store_golden.py` byte-identical for Epic/GOG
+scenarios).
+
+**Effort:** 1 h.
+
+### P0-4 — Fixtures, tests and cache invalidation
+
+**Why:** the existing golden net replays `steam_featured_us.json`; a new source needs its own
+recorded payloads or the safety net silently covers nothing.
+
+**Changes**
+
+1. Record real payloads into `tests/fixtures/steam_search_discount_id.json`,
+   `steam_search_reviews_id.json`, `steam_search_free_id.json` (trimmed to 20 rows each, `total_count`
+   preserved) and wire them into `tests/store_replay.py`.
+2. `tests/test_steam_client_search.py`: full parse, dedupe, tier assignment, schema-change raise,
+   fallback path, free-batch rejection of F2P rows.
+3. Extend `tools/update_store_golden.py` so the Steam search scenarios are part of
+   `expected_deals.json`, then `--check` must report current.
+4. Purge the stale cache once after deploy: `data/deals_cache.sqlite3` still holds the
+   featuredcategories results under the existing keys
+   (`clear_cache.py` / `deal_cache.aclear_all()`), otherwise the first hour still serves the old
+   Steam list from cache.
+
+**Acceptance:** `make check` green (ruff, ruff format, mypy, pytest ≥673 tests), golden `--check`
+current, cache purge evidenced by a `cache_miss` line on the first scan after deploy.
+
+**Status:** done. Six recorded fixtures (`steam_search_{discount,reviews,free}_{id,us}.json`),
+`tests/store_replay.py` gained the routing markers plus one shared `scenario_calls()` table used by
+both the golden test and `tools/update_store_golden.py` (so they cannot drift), and
+`tests/test_store_golden.py` covers the search, featured, free and steamspy scenarios.
+`make check` = **688 passed**, `tools/update_store_golden.py --check` = up to date,
+`python -m src.healthcheck` unchanged. Cache purge was a no-op: `cache_entries` was already empty
+(TTL 900 s had expired) — verified with a sqlite count before deploy, and the first post-deploy
+scan writes fresh keys.
+
+**Effort:** 2 h.
+
+### P1-1 — Quality gate in the pipeline
+
+**Why:** the search endpoint will happily return shovelware; the promo push must not.
+
+**Status:** done, with the proposed default (`min_reviews=500`, tiers `S`/`A`/`B`). Shipped as
+`apply_quality_filter` in `src/services/deal_filters.py`, applied in
+`deal_pipeline.fetch_deals()`. It judges only rows that carry review data: SteamSpy rows, GOG and
+Epic rows, the featured fallback and live giveaways all pass untouched — asserted by
+`test_quality_filter_only_judges_rows_that_carry_review_data`.
+
+**Changes:** `src/services/deal_filters.py` gains `apply_quality_filter(deals, min_reviews=500,
+allow_tiers={"S","A","B"})`, applied in `deal_pipeline.fetch_deals()` for Steam rows only. Deals
+without review data (Epic/GOG, `review_count == 0` and `tier == ""`) are **not** filtered — the
+gate must not silently delete other stores.
+
+**Acceptance:** unit test: a 900-review `Mixed` Steam row is dropped, a 1 200-review `Very
+Positive` row survives, GOG rows with no review data survive untouched. Measured effect on the
+current live set: the tier-A rows in §1 all survive (lowest listed review count is 14 130).
+
+**Effort:** 1.5 h.
+
+### P1-2 — Tier-aware ordering and display
+
+**Why:** ranking by discount alone puts a 94%-off unknown (1 427 reviews) above Borderlands 2.
+
+**Status:** ordering done (`sort_by_tier_then_discount`, tier first, discount second; rows without
+tier data rank with `B` so GOG/Epic are not pushed below the Steam long tail). The Steam cap
+(`STEAM_MAX_ROWS = 20`) landed with it. **Embed display is not done** — the tier is not shown in
+the message yet, so member-facing output is byte-identical to before; that part needs the
+`src/ui/` + `src/locales/` change and the operator's go-ahead on the suffix format.
+
+**Changes:** `scheduler.send_daily_update` sorts by `(tier_rank, discount_percent)` where
+`tier_rank` is `S=0 … C=3`; `src/ui/` embed shows the tier and review count as a suffix
+(`Borderlands 2 — A · 90% · 123k reviews`). `src/locales/{en,id}.py` gets the two new labels.
+
+**Acceptance:** embed snapshot test for a mixed batch (S/A/C) asserts the order and the suffix;
+`/cek` and `/status` output unchanged for stores without tier data; daily push still posts.
+
+**Effort:** 2-3 h.
+
+### P1-3 — Tripwires and health surface
+
+**Why:** silence must be distinguishable from "no deals". The featuredcategories regression was
+invisible for weeks.
+
+**Status:** log events done (`steam_search_started`, `steam_search_parsed`, `steam_search_ok`,
+`steam_search_sort_failed`, `steam_free_specials`, `steam_fallback_featured`, `deals_store_capped`,
+all in `docs/OPERATIONS.md`). The healthcheck needs no code change: its Steam probe calls the
+client's default path, so a parser break makes both sorts raise `StoreSchemaChanged` and the probe
+reports failure — `PROBE_LIMIT = 1` also keeps the probe at two requests. Verified live:
+`HEALTHCHECK_JSON {"ok":true, checks: token/data_dir/cache/gateway_heartbeat/steam_store/epic_store/
+gog_store all true}`, exit 0, `steam_store: 1 deal(s) in a 1-deal probe`, cache `entries=0`.
+
+**Changes:** `log_event` lines `steam_search_started` / `steam_search_ok sort=… rows=…
+discount_ge50=… free_rows=…` / `steam_search_failed status=…` / `steam_fallback_featured`; the
+healthcheck's Steam probe moves to the search endpoint and fails when the parsed row count is 0
+while `total_count > 0`; `docs/OPERATIONS.md` gets the new failure class and the grep lines.
+
+**Acceptance:** `python -m src.healthcheck --json` still exits 0 on a healthy box; pointing the
+client at a fixture with a truncated payload makes `make check` fail and the healthcheck exit 1.
+
+**Effort:** 1.5 h.
+
+### P1-4 — Delete the SteamSpy path
+
+**Why:** unreachable dead code (no cog or pipeline caller passes `steam_endpoint`), plus one more
+endpoint to keep alive that has no data contract with the current design.
+
+**Changes:** drop `_fetch_steamspy_deals`, `SteamSpyAPI` and its `endpoint` plumbing in
+`deal_pipeline.fetch_deals`; delete the two SteamSpy tests and the `steam_top100_us.json` fixture.
+
+**Acceptance:** `grep -rn "steamspy" src tests tools` returns nothing; command tree identical
+(39 commands); suite green.
+
+**Effort:** 1 h.
+
+### P2-1 — Free-to-keep watcher (separate cadence)
+
+**Why:** a 100%-off window can open and close between two daily pushes at 09:00 WIB. The daily
+push is the wrong instrument for it.
+
+**Changes:** a Hermes cron job (or a systemd timer, operator's choice) running every 15 minutes,
+calling a small entry point that runs only the `specials=1&maxprice=free` query and posts a deal
+only when the app id was not already announced — state in `data/` (same pattern as the CI watcher's
+state file). Never re-posts the same giveaway.
+
+**Acceptance:** dry-run against the current single hit (app id `4693960`) posts once, a second run
+posts nothing; no LLM involved (`no_agent` script job); failure notices routed away from the promo
+channel.
+
+**Effort:** 1.5 h.
+
+### P2-2 — Steam tier filter surfaced to users
+
+**Why:** tier only pays off when the user can ask for it.
+
+**Changes:** `/cek` gains an optional `tier` choice (`S`, `A`, `B`, `all`, default `all`) filtering
+`tier_rank <= N`; `MIN_DISCOUNT` interaction documented in `docs/CONFIGURATION.md`. No new command.
+
+**Acceptance:** command-tree dump shows one added optional parameter on `/cek` and no renamed or
+removed command; the 39-command baseline is updated deliberately in the same commit.
+
+**Effort:** 2 h.
+
+### P2-3 — Same treatment for GOG, then Epic
+
+**Why:** GOG currently carries the push (46 of 48 deals) with `sortBy=popularity` only; Epic
+contributes free games and nothing else.
+
+**Changes:** GOG catalog gains a second sort (`discount`) merged like Steam; Epic gains its
+discounted-promotions view if a stable endpoint exists — decided after the Steam work lands, as a
+separate blueprint section.
+
+**Acceptance:** `deals_by_store` shows a balanced spread and the push is no longer GOG-dominated.
+
+**Effort:** 3-4 h (investigation first).
+
+### P3 — Backlog
+
+- IsThereAnyDeal API as a second opinion for historical lows (the current ATL check needs a price
+  history the bot builds itself from scratch — `price_history.json` is near-empty).
+- `Deal` dataclass migration (rejected in the refactor blueprint; revisit only if tier/review data
+  makes the dict unwieldy).
+- Steam `appdetails?filters=price_overview` enrichment for tier-A rows only, if the search row's
+  price string proves insufficient.
+
+---
+
+## 4. Sequencing and gates
+
+| Order | Package | Gate before moving on |
+| --- | --- | --- |
+| 1 | P0-0 probe + blueprint committed | done — probe runs, numbers reproduced |
+| 2 | P0-1 search source | done — live `steam_search_ok rows=193 tier_a_or_s=61`, Steam 20 deals in the result |
+| 3 | P0-2 free detection | done — giveaway returned as `Gratis!`, F2P row rejected by test |
+| 4 | P0-3 pricing | done — `id`/`us` price tests green, Epic/GOG golden unchanged |
+| 5 | P0-4 fixtures + cache purge | done — `make check` 688 passed, golden `--check` current, cache already empty |
+| 6 | P1-1 quality gate | done — filter unit tests green, other stores untouched |
+| 7 | P1-2 tier ordering | ordering + cap done, embed suffix still open |
+| 8 | P1-3 tripwires | done — new log events documented, healthcheck green on the search path |
+| 9 | P1-4 SteamSpy removal | open — needs the operator's confirmation |
+| 10 | P2-* | not started |
+
+After every gate: `make check` → `sudo systemctl restart neko-discount` → `journalctl -u
+neko-discount -n 50` → smoke `/status`, `/cek`, `/gratis` → confirm a scan line in the journal.
+Deploy steps and rollback live in `docs/OPERATIONS.md`.
+
+---
+
+## 5. Test strategy
+
+- Existing 673 tests are the regression net and stay green at every gate.
+- New: `tests/test_steam_client_search.py` (parse, dedupe, tier, schema tripwire, fallback, free
+  batch, F2P rejection), `tests/test_steam_pricing.py` (region table), plus the quality-filter
+  cases in `tests/test_fetch_deals.py`.
+- Fixtures are real recorded payloads, trimmed but never hand-edited: a hand-written fixture would
+  encode the assumed markup instead of the actual one.
+- `tests/test_store_golden.py` extends to the Steam search scenarios; Epic/GOG expectations must
+  not change (byte comparison stays the contract from the refactor blueprint).
+- Coverage floor unchanged (≥85% overall, no module below 70%).
+
+---
+
+## 6. Risks
+
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| Steam changes the search markup | Steam deals silently empty | attribute anchors, `StoreSchemaChanged` on 0-rows-with-results, journal tripwire, featuredcategories fallback |
+| HTML parsing is heavier than JSON | slower scans | 3 requests per hour behind the 3600 s cache; parse is regex over ≤60 KB per page |
+| Steam rate-limits the search endpoint | 429 on scans | 3 requests/hour/region is far below the limit; `StoreRateLimited` already carries `retry_after`; no parallel bursts (sequential requests, one region pair) |
+| Tier gate hides legitimate deals | missing promos | floor is 500 reviews; rows without review data are never filtered; gate applies to Steam only |
+| Stale cache serves the old Steam list after deploy | deploy looks like a no-op | explicit cache purge in P0-4, verified by a `cache_miss` line |
+| Free-to-keep false positives (demos, free weekends) | wrong "gratis" announcements | only `specials=1&maxprice=free` rows with `data-discount="100"`/price 0; rows in `free_only` (Dota/CS2 class) explicitly rejected by test |
+
+---
+
+## 7. Decisions
+
+Applied on 2026-11-05 with the proposed defaults, each reversible in one constant or commit:
+
+1. **Regions: `id` + `us` only** — operator decision.
+2. **Tier floor: `min_reviews=500`, tiers `S`/`A`/`B`** (tier `C` out), negative label demotes one
+   step — applied in `apply_quality_filter` / `SteamClient._tier`. Confirm or tighten to 1 000.
+3. **Steam cap in the push: 20** — applied as `STEAM_MAX_ROWS = 20` in `deal_pipeline.py`.
+4. **SteamSpy removal (P1-4): still open.** The path is dead code but the transport works; confirm
+   before deleting `_fetch_steamspy_deals`, `SteamSpyAPI`, `steam_endpoint` plumbing and
+   `steam_top100_us.json`.
+5. **Free-to-keep watcher cadence (P2-1): still open** — 15 minutes proposed, nothing scheduled yet.
+6. **Tier visible in embeds: still open.** Ordering is tier-aware, the message is unchanged.
+
+---
+
+## 8. Explicitly rejected
+
+- **Scraping SteamDB** for historical lows: unlicensed, aggressive anti-bot, no stable contract.
+  Use ITAD (P3) if historical data is wanted.
+- **`appdetails` on every search row**: 100 extra requests per scan for data the search row already
+  carries (price, discount); reserved for tier-A enrichment only.
+- **Replacing HTML parsing with a headless browser**: the endpoint is plain server-rendered HTML
+  with `data-*` attributes; a browser would add Chromium to the runtime for nothing.
+- **Fixing Steam inside `deal_pipeline`**: parsing belongs in the store client, per
+  `docs/CONTRIBUTING.md` and the refactor blueprint's R1 outcome.

@@ -5,6 +5,9 @@ from typing import Any
 
 from src.utils.logger import logger
 
+#: A price string that means "nothing to pay" in any of the currencies we quote.
+_ZERO_PRICE_RE = re.compile(r"^(?:rp|idr|us\$|\$|sgd|€|£|¥)\s*0(?:[.,]0+)?$|^0(?:[.,]0+)?$")
+
 
 def apply_genre_filter(all_deals, genre_filter):
     """Apply genre filter to deals list."""
@@ -152,10 +155,58 @@ def is_free_deal(deal: dict[str, Any]) -> bool:
     price = str(deal.get("price", "")).strip().lower()
     if not price or "segera" in price or "soon" in price:
         return False
-    return (
-        price.startswith("free")
-        or price.startswith("gratis")
-        or price in {"0", "$0", "0.00"}
-        or "100% off" in price
-        or "diskon 100%" in price
+    if price.startswith("free") or price.startswith("gratis") or "100% off" in price or "diskon 100%" in price:
+        return True
+    # A zero price in the store's own currency: "$0", "Rp 0", "Rp0", "IDR 0", "0.00".
+    return bool(_ZERO_PRICE_RE.match(price))
+
+
+#: Sort rank per tier. A store that reports no review data (GOG, Epic, the Steam featured
+#: fallback) groups with B rather than sinking below the Steam long tail.
+TIER_RANK: dict[str, int] = {"S": 0, "A": 1, "B": 2, "": 2, "C": 3}
+
+#: Steam reviews a deal needs before it is worth pushing. Free giveaways are exempt: a
+#: giveaway is worth announcing no matter how few reviews the app has.
+MIN_REVIEWS = 500
+
+#: Tiers that may reach the promo push.
+PUSHABLE_TIERS = frozenset({"S", "A", "B"})
+
+
+def apply_quality_filter(
+    deals: list[dict[str, Any]],
+    min_reviews: int = MIN_REVIEWS,
+    allow_tiers: frozenset[str] = PUSHABLE_TIERS,
+) -> list[dict[str, Any]]:
+    """Drop Steam long-tail rows (few reviews, or a negative review label).
+
+    Only rows that carry review data are judged: a store without it keeps its deals, and a
+    live giveaway is never filtered out.
+    """
+    kept: list[dict[str, Any]] = []
+    dropped = 0
+
+    for deal in deals:
+        tier = deal.get("tier")
+        if deal.get("store") != "Steam" or tier is None or deal.get("is_free"):
+            kept.append(deal)
+            continue
+        if tier in allow_tiers and int(deal.get("review_count") or 0) >= min_reviews:
+            kept.append(deal)
+            continue
+        dropped += 1
+
+    if dropped:
+        logger.info(f"🔍 Quality filter dropped {dropped}/{len(deals)} Steam rows below {min_reviews} reviews")
+    return kept
+
+
+def sort_by_tier_then_discount(deals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Order deals by tier first (S best), then by discount: a 90%-off AAA beats a 94%-off unknown."""
+    return sorted(
+        deals,
+        key=lambda deal: (
+            TIER_RANK.get(str(deal.get("tier") or ""), 2),
+            -int(deal.get("discount_percent") or 0),
+        ),
     )

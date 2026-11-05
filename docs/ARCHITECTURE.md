@@ -150,12 +150,29 @@ with `No Discord token found in .env`.
 
 | Store | Endpoint | Notes |
 |-------|----------|-------|
-| Steam | `store.steampowered.com/api/featuredcategories` | `cc=<region>` |
+| Steam | `store.steampowered.com/search/results/?specials=1` | `cc=<region>`; two sorts (`Discount_DESC`, `Reviews_DESC`) merged, plus `maxprice=free` for giveaways |
+| Steam (fallback) | `store.steampowered.com/api/featuredcategories` | only 10 `specials` items and no review data; used when the search parser yields nothing |
 | Epic | `store-site-backend-static.ak.epicgames.com/freeGamesPromotions` | free + upcoming |
 | GOG | `catalog.gog.com/v1/catalog` | legacy `/games/ajax/filtered` returns HTTP 400 |
 
 GOG responses already carry a localized price string and a `-NN%` discount
 field; the client uses those instead of converting USD manually.
+
+### Steam quality signal and tier
+
+The Steam search row carries `data-ds-appid`, `data-discount`, `data-price-final`
+and a review tooltip (`NN% of the N,NNN user reviews`). The client parses those
+attributes — not inner text — and adds three keys to the deal dict: `review_count`,
+`review_label`, `tier` (`S` ≥100k reviews, `A` ≥10k, `B` ≥1k, `C` below; a negative
+label such as `Mixed` demotes one step). Rows formatted as `Rp 0` are recognised as
+free by `is_free_deal`, and the `maxprice=free` probe only keeps rows that carry a
+discount block, so free-to-play titles are not announced as giveaways.
+
+`deal_pipeline` then applies `apply_quality_filter` (drops Steam rows below 500
+reviews or of tier `C`, never touches stores without review data, never drops a live
+giveaway) and `sort_by_tier_then_discount` (tier first, discount second). Steam is
+capped at `STEAM_MAX_ROWS = 20` per multi-store result, because it enumerates its
+whole discounted catalogue while GOG and Epic list one page.
 
 ## Failure model
 

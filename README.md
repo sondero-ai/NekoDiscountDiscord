@@ -168,6 +168,11 @@ src/locales/       en / id message catalogues
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the request path, extension
 loading, background tasks and the failure model.
 
+Planning documents: the [refactor blueprint](docs/REFACTOR_BLUEPRINT.md) is historical; the Steam
+data-source rework is proposed and prioritised (P0/P1/P2) in
+[docs/STEAM_SOURCE_BLUEPRINT.md](docs/STEAM_SOURCE_BLUEPRINT.md). Its numbers come from
+`tools/probe_steam_source.py`, which can be re-run any time.
+
 ## Contributing
 
 Issues and pull requests are welcome. Read

@@ -99,6 +99,12 @@ re-dispatch is rejected: `gh auth refresh -h github.com -s workflow`.
 | Event | Meaning |
 | --- | --- |
 | `deals_fetch_started` / `deals_fetched` | a pipeline run started / how many deals and how many stores failed |
+| `steam_search_started` / `steam_search_parsed` | one Steam search request; `rows=` vs `total_count=` shows whether the parser still matches |
+| `steam_search_ok` | merged Steam result: `rows`, `discount_ge50`, `free_rows`, `tier_a_or_s` |
+| `steam_free_specials` | 100%-off rows kept after the self-filter |
+| `steam_fallback_featured` | the search parser produced nothing; the legacy carousel answered instead |
+| `steam_search_sort_failed` | one sort stopped parsing while the other still answered |
+| `deals_store_capped` | Steam rows dropped to `STEAM_MAX_ROWS` in a multi-store result |
 | `<store>_fetch_failed` | that store raised `StoreError`; the other stores still returned data |
 | `deals_by_store` | per-store counts after enrichment |
 | `deal_filter_applied` | `search_term` / `genre` / `min_discount` filter, matched vs total |

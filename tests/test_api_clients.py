@@ -225,12 +225,59 @@ STEAMSPY_PAYLOAD = {
 }
 
 
+def _steam_search_row(
+    app_id: str,
+    title: str,
+    discount: int = 50,
+    price_minor: int = 1999,
+    review_label: str = "Very Positive",
+    review_count: int = 2500,
+) -> str:
+    """One search-result row in the real markup shape (attributes the parser anchors on)."""
+    review = ""
+    if review_count:
+        tooltip = f"{review_label}&lt;br&gt;92% of the {review_count:,} user reviews for this game are positive."
+        review = f'<span class="search_review_summary positive" data-tooltip-html="{tooltip}"></span>'
+    discount_block = ""
+    if discount:
+        discount_block = (
+            f'<div class="discount_block search_discount_block" data-discount="{discount}">'
+            f'<div class="discount_pct">-{discount}%</div>'
+            f'<div class="discount_final_price">discounted</div></div>'
+        )
+    return (
+        f'<a href="https://store.steampowered.com/app/{app_id}/{title.replace(" ", "")}" '
+        f'data-ds-appid="{app_id}" class="search_result_row">'
+        f'<div class="search_name"><span class="title">{title}</span></div>'
+        f"{review}{discount_block}"
+        f'<div class="search_price_discount_combined" data-price-final="{price_minor}"></div>'
+        f"</a>"
+    )
+
+
+def search_payload(rows: list[str]) -> dict:
+    """The search endpoint's JSON envelope: ``total_count`` plus the rendered rows."""
+    return {"success": 1, "total_count": len(rows), "results_html": "<div>" + "".join(rows) + "</div>"}
+
+
+SEARCH_ROW_A = _steam_search_row("100", "Alpha", discount=50, price_minor=1999)
+SEARCH_ROW_B = _steam_search_row(
+    "200", "Beta", discount=90, price_minor=999, review_label="Overwhelmingly Positive", review_count=123_184
+)
+SEARCH_ROW_C = _steam_search_row(
+    "300", "Gamma", discount=80, price_minor=1749, review_label="Mixed", review_count=15_000
+)
+SEARCH_ROW_FREE = _steam_search_row("400", "Giveaway", discount=100, price_minor=0, review_count=1200)
+SEARCH_ROW_F2P = _steam_search_row("500", "Free To Play", discount=0, price_minor=0, review_count=100_000)
+SEARCH_ROW_ID = _steam_search_row("600", "Rupiah Game", discount=50, price_minor=1_999_900)
+
+
 class TestSteamClient:
     async def test_featured_deals_parsing(self, monkeypatch):
         client = SteamClient()
         patch_session(monkeypatch, [FakeHTTPResponse(200, STEAM_FEATURED_PAYLOAD)])
 
-        deals = await client.fetch_deals(region="us", limit=10)
+        deals = await client.fetch_deals(region="us", limit=10, source="featured")
 
         titles = [deal["title"] for deal in deals]
         assert titles == ["Undiscounted Special", "Half Off", "Top Seller Deal"]
@@ -245,7 +292,7 @@ class TestSteamClient:
         client = SteamClient()
         patch_session(monkeypatch, [FakeHTTPResponse(200, STEAM_FEATURED_PAYLOAD)])
 
-        deals = await client.fetch_deals(region="id", limit=1)
+        deals = await client.fetch_deals(region="id", limit=1, source="featured")
 
         # Steam already returns IDR for this region; the app truncates it to whole Rupiah.
         assert deals[0]["price"] == "Rp19"
@@ -254,7 +301,122 @@ class TestSteamClient:
         client = SteamClient()
         patch_session(monkeypatch, [FakeHTTPResponse(200, STEAM_FEATURED_PAYLOAD)])
 
-        assert len(await client.fetch_deals(region="us", limit=2)) == 2
+        assert len(await client.fetch_deals(region="us", limit=2, source="featured")) == 2
+
+    async def test_search_deals_merge_both_sorts_and_dedupe(self, monkeypatch):
+        client = SteamClient()
+        patch_session(
+            monkeypatch,
+            [
+                FakeHTTPResponse(200, search_payload([SEARCH_ROW_A, SEARCH_ROW_B])),
+                FakeHTTPResponse(200, search_payload([SEARCH_ROW_A, SEARCH_ROW_C])),
+            ],
+        )
+
+        deals = await client.fetch_deals(region="us", limit=10)
+        app_ids = [deal["app_id"] for deal in deals]
+
+        assert app_ids == ["100", "200", "300"]  # A appears in both sorts, kept once
+        assert [deal["tier"] for deal in deals] == ["B", "S", "B"]
+        assert deals[0]["price"] == "Diskon 50% - $19.99"
+        assert deals[0]["store_link"] == "https://store.steampowered.com/app/100/Alpha"
+        assert deals[0]["review_count"] == 2_500
+        assert deals[2]["review_label"] == "Mixed"
+        assert deals[2]["tier"] == "B"  # 15 000 reviews alone would be A; the Mixed label demotes it
+
+    async def test_search_region_id_price_uses_steam_idr(self, monkeypatch):
+        client = SteamClient()
+        patch_session(
+            monkeypatch,
+            [FakeHTTPResponse(200, search_payload([SEARCH_ROW_ID])), FakeHTTPResponse(200, search_payload([]))],
+        )
+
+        deals = await client.fetch_deals(region="id", limit=10)
+
+        assert deals[0]["price"] == "Diskon 50% - Rp19.999"
+
+    async def test_limit_keeps_both_sorts_represented(self, monkeypatch):
+        client = SteamClient()
+        deepest = [_steam_search_row(str(1000 + i), f"Deep{i}", discount=90, price_minor=1000) for i in range(10)]
+        popular = [_steam_search_row(str(2000 + i), f"Known{i}", discount=50, price_minor=1000) for i in range(10)]
+        patch_session(
+            monkeypatch,
+            [FakeHTTPResponse(200, search_payload(deepest)), FakeHTTPResponse(200, search_payload(popular))],
+        )
+
+        deals = await client.fetch_deals(region="us", limit=4)
+
+        assert [deal["app_id"] for deal in deals] == ["1000", "2000", "1001", "2001"]
+
+    async def test_free_specials_are_100_percent_off(self, monkeypatch):
+        client = SteamClient()
+        patch_session(monkeypatch, [FakeHTTPResponse(200, search_payload([SEARCH_ROW_FREE]))])
+
+        deals = await client.fetch_free_specials("us")
+
+        assert [deal["app_id"] for deal in deals] == ["400"]
+        assert deals[0]["is_free"] is True
+        assert deals[0]["discount_percent"] == 100
+        assert deals[0]["price"] == "Gratis!"
+
+    async def test_free_specials_reject_free_to_play_rows(self, monkeypatch):
+        client = SteamClient()
+        patch_session(monkeypatch, [FakeHTTPResponse(200, search_payload([SEARCH_ROW_F2P]))])
+
+        assert await client.fetch_free_specials("us") == []
+
+    async def test_search_rows_that_stop_parsing_raise(self, monkeypatch):
+        client = SteamClient()
+        markup = {"success": 1, "total_count": 18000, "results_html": "<div>redesigned markup</div>"}
+        patch_session(monkeypatch, [FakeHTTPResponse(200, markup), FakeHTTPResponse(200, markup)])
+
+        with pytest.raises(StoreSchemaChanged):
+            await client.fetch_deals()
+
+    async def test_one_broken_sort_still_returns_the_other(self, monkeypatch):
+        client = SteamClient()
+        broken = {"success": 1, "total_count": 18000, "results_html": "<div>redesigned markup</div>"}
+        patch_session(
+            monkeypatch, [FakeHTTPResponse(200, broken), FakeHTTPResponse(200, search_payload([SEARCH_ROW_A]))]
+        )
+
+        deals = await client.fetch_deals()
+
+        assert [deal["app_id"] for deal in deals] == ["100"]
+
+    async def test_empty_search_falls_back_to_featured(self, monkeypatch):
+        client = SteamClient()
+        patch_session(
+            monkeypatch,
+            [
+                FakeHTTPResponse(200, search_payload([])),
+                FakeHTTPResponse(200, search_payload([])),
+                FakeHTTPResponse(200, STEAM_FEATURED_PAYLOAD),
+            ],
+        )
+
+        deals = await client.fetch_deals(region="us", limit=3)
+
+        assert [deal["title"] for deal in deals] == ["Undiscounted Special", "Half Off", "Top Seller Deal"]
+        # Featured rows carry no review data, so they can never pass a quality gate.
+        assert "tier" not in deals[0]
+
+    async def test_include_free_merges_the_giveaway(self, monkeypatch):
+        client = SteamClient()
+        patch_session(
+            monkeypatch,
+            [
+                FakeHTTPResponse(200, search_payload([SEARCH_ROW_A])),
+                FakeHTTPResponse(200, search_payload([SEARCH_ROW_B])),
+                FakeHTTPResponse(200, search_payload([SEARCH_ROW_FREE])),
+            ],
+        )
+
+        deals = await client.fetch_deals(region="us", limit=10, include_free=True)
+        free = [deal for deal in deals if deal.get("is_free")]
+
+        assert [deal["app_id"] for deal in free] == ["400"]
+        assert free[0]["price"] == "Gratis!"
 
     async def test_empty_payload_is_a_schema_change(self, monkeypatch):
         client = SteamClient()

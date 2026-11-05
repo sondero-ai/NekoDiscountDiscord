@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Steam deals come from the store search, not the featured carousel.**
+  `SteamClient` now queries `store.steampowered.com/search/results/?specials=1` for both
+  `sort_by=Discount_DESC` and `sort_by=Reviews_DESC`, merges them round-robin (deduped by
+  app id) and falls back to `featuredcategories` only when the search payload stops parsing
+  (`steam_fallback_featured`). Measured effect for `region=id`: Steam contributed 1 deal per
+  scan before, 20 after the cap (`steam_search_ok rows=193 discount_ge50=89 tier_a_or_s=61`).
+- **Deals carry a quality tier.** Steam rows parse `data-discount`, `data-price-final` and the
+  review tooltip into `review_count`, `review_label` and `tier` (S ≥100k reviews, A ≥10k,
+  B ≥1k, C below; a negative label demotes one step). `deal_pipeline` drops Steam tier-C /
+  sub-500-review rows via `apply_quality_filter`, orders the result with
+  `sort_by_tier_then_discount` (tier first, discount second), and caps Steam at
+  `STEAM_MAX_ROWS = 20` so it cannot bury GOG and Epic.
+- **100%-off giveaways are detected.** A third search request with `maxprice=free` keeps only
+  rows carrying a discount block (free-to-play titles are rejected) and reports them with
+  `is_free=True`, `discount_percent=100`, `price="Gratis!"`. `is_free_deal` now recognises a
+  zero price in the local currency (`Rp 0`, `Rp0`, `IDR 0`), not just `$0`.
+
+### Added
+- `tests/fixtures/steam_search_*.json` — recorded search payloads for `id`/`us`
+  (`Discount_DESC`, `Reviews_DESC`, `maxprice=free`) plus `steam_free_*` and
+  `steam_featured_*` scenarios in the golden baseline.
+- `tools/probe_steam_source.py` — re-runnable comparison of the featured endpoint against the
+  store search (the measurement behind `docs/STEAM_SOURCE_BLUEPRINT.md`).
+
 ## [2.1.0] - 2026-11-04
 
 ### Changed

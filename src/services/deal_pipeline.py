@@ -17,8 +17,17 @@ from src.constants.api_endpoints import DEFAULT_THUMBNAIL_URL
 from src.constants.colors import EmbedColors
 from src.constants.emojis import Emojis
 from src.services.cache import deal_cache
-from src.services.deal_filters import apply_genre_filter, get_discount_percentage
+from src.services.deal_filters import (
+    apply_genre_filter,
+    apply_quality_filter,
+    get_discount_percentage,
+    sort_by_tier_then_discount,
+)
 from src.utils.logger import log_event, logger
+
+#: Steam rows allowed into a multi-store result. Steam enumerates its whole discounted
+#: catalogue (up to ~200 rows per region); without a cap it buries GOG and Epic.
+STEAM_MAX_ROWS = 20
 
 
 async def _fetch_store(
@@ -136,7 +145,14 @@ async def fetch_deals(
             all_deals.extend(
                 await _fetch_store(
                     "steam",
-                    lambda: SteamClient().fetch_deals(region=region, limit=limit, endpoint=steam_endpoint),
+                    lambda: SteamClient().fetch_deals(
+                        region=region,
+                        limit=limit,
+                        endpoint=steam_endpoint,
+                        # The free-to-keep probe costs a third request per scan; a narrow
+                        # wishlist search does not need it.
+                        include_free=search_term is None and limit >= 20,
+                    ),
                     failures,
                 )
             )
@@ -152,6 +168,22 @@ async def fetch_deals(
             )
 
         log_event(logger, "deals_fetched", total=len(all_deals), failed_stores=len(failures or []))
+
+        # Rank by tier first so the cap and the final list both favour the best games.
+        all_deals = sort_by_tier_then_discount(all_deals)
+
+        # One store must not fill the whole list: Steam now enumerates the entire discounted
+        # catalogue while GOG and Epic list one page, so Steam is capped when several stores
+        # are queried.
+        if not store_filter:
+            steam_rows = [deal for deal in all_deals if deal.get("store") == "Steam"]
+            if len(steam_rows) > STEAM_MAX_ROWS:
+                keep = {id(deal) for deal in steam_rows[:STEAM_MAX_ROWS]}
+                all_deals = [deal for deal in all_deals if deal.get("store") != "Steam" or id(deal) in keep]
+                log_event(logger, "deals_store_capped", store="Steam", before=len(steam_rows), kept=STEAM_MAX_ROWS)
+
+        # Quality gate: Steam rows without review data are the long tail (see docs).
+        all_deals = apply_quality_filter(all_deals)
 
         # Apply genre filter if specified
         if genre_filter:
@@ -205,8 +237,8 @@ async def fetch_deals(
             if not deal.get("duration"):
                 deal["duration"] = "Tidak ada info"
 
-        # Sort deals by discount percentage
-        all_deals.sort(key=lambda x: x.get("discount_percent", 0), reverse=True)
+        # Sort deals by tier, then by discount percentage.
+        all_deals = sort_by_tier_then_discount(all_deals)
 
         # Count deals by store for logging
         store_counts: dict[str, int] = {}
@@ -233,14 +265,24 @@ async def fetch_deals(
         return []
 
 
-async def fetch_steam_deals(region: str = "us", endpoint: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+async def fetch_steam_deals(
+    region: str = "us",
+    endpoint: str | None = None,
+    limit: int = 20,
+    source: str = "search",
+) -> list[dict[str, Any]]:
     """Fetch deals from Steam only (thin wrapper kept for tools and tests)."""
-    return await SteamClient().fetch_deals(region=region, limit=limit, endpoint=endpoint)
+    return await SteamClient().fetch_deals(region=region, limit=limit, endpoint=endpoint, source=source)
 
 
 async def fetch_epic_deals(region: str = "us", limit: int = 20) -> list[dict[str, Any]]:
     """Fetch deals from the Epic store only."""
     return await EpicClient().fetch_deals(region=region, limit=limit)
+
+
+async def fetch_steam_free_specials(region: str = "us", limit: int = 20) -> list[dict[str, Any]]:
+    """Fetch the 100%-off / free-to-keep Steam promotions only (thin wrapper for tools and tests)."""
+    return await SteamClient().fetch_free_specials(region=region, limit=limit)
 
 
 async def fetch_gog_deals(region: str = "us", limit: int = 20) -> list[dict[str, Any]]:
