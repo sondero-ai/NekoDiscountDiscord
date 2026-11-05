@@ -9,6 +9,9 @@ The catalog endpoint returns prices already formatted for the requested
 currency, so no FX conversion happens here.
 """
 
+from __future__ import annotations
+
+import logging
 from typing import Any
 
 from src.api.base_client import BaseAPIClient
@@ -16,6 +19,13 @@ from src.api.errors import StoreSchemaChanged
 from src.constants.api_endpoints import GogAPI
 from src.models.tiers import tier_from_gog_reviews
 from src.utils.logger import log_event, logger
+
+#: Catalog slices merged round-robin. Sorting alone does not move GOG's page: the
+#: ``popularity`` and ``discount`` orders start with the same 50 products, and only 14 of them
+#: carry a discount. Page 2 is where the rest of the discounted catalogue sits (measured
+#: 2026-11-05: page 2 adds 22 discounted products, page 3 another 27), so the second slice is
+#: a page fetch rather than a different sort.
+CATALOG_SLICES: tuple[tuple[str, int], ...] = (("popularity", 1), ("discount", 2))
 
 
 class GogClient(BaseAPIClient):
@@ -30,39 +40,86 @@ class GogClient(BaseAPIClient):
         self,
         region: str = "us",
         limit: int = 20,
-        sort: str = "popularity",
+        sort: str | None = None,
         **kwargs: Any,
     ) -> list[dict[str, Any]]:
-        """Fetch discounted GOG games.
+        """Fetch discounted GOG games by merging two catalog slices.
+
+        The slices (``CATALOG_SLICES``) are merged round-robin and deduped by product id, so
+        truncating to ``limit`` cannot drop one slice in favour of the other.
 
         Args:
             region: Price region code (e.g. ``us``, ``id``).
             limit: Maximum number of deals to return.
-            sort: Catalog sort key (``popularity``, ``discount``, ``price:asc``).
+            sort: Force a single catalog slice by sort key (``popularity``, ``discount``,
+                ``price:asc``) instead of the merged pair.
 
         Returns:
             Deal dictionaries compatible with :class:`src.models.deal.Deal`.
         """
+        slices = ((sort, 1),) if sort else CATALOG_SLICES
+        merged: dict[str, dict[str, Any]] = {}
+        orders: list[list[str]] = []
+        failures: list[str] = []
+
+        for sort_key, page in slices:
+            label = f"{sort_key}:p{page}"
+            try:
+                products = await self._fetch_products(region, limit, sort_key, page)
+            except StoreSchemaChanged as exc:
+                failures.append(label)
+                log_event(
+                    logger,
+                    "gog_catalog_slice_failed",
+                    level=logging.WARNING,
+                    slice=label,
+                    detail=getattr(exc, "detail", ""),
+                )
+                continue
+
+            ids: list[str] = []
+            for product in products:
+                deal = self._parse_product(product)
+                if not deal:
+                    continue
+                app_id = str(deal["app_id"])
+                merged.setdefault(app_id, deal)
+                ids.append(app_id)
+
+            orders.append(ids)
+            log_event(logger, "gog_catalog_parsed", slice=label, products=len(products), deals=len(ids))
+
+        if failures and not merged:
+            raise StoreSchemaChanged(
+                store=self.store,
+                detail=f"catalog parsed nothing for slices {slices} (failed: {failures})",
+            )
+
+        order: list[str] = []
+        seen: set[str] = set()
+        for position in range(max((len(ids) for ids in orders), default=0)):
+            for ids in orders:
+                if position < len(ids) and ids[position] not in seen:
+                    seen.add(ids[position])
+                    order.append(ids[position])
+
+        deals = [merged[app_id] for app_id in order[:limit]]
+        log_event(logger, "gog_fetch_ok", deals=len(deals), slices=len(slices), failed=len(failures))
+        return deals
+
+    async def _fetch_products(self, region: str, limit: int, sort: str, page: int = 1) -> list[dict[str, Any]]:
+        """One catalog page; raises when the payload has no products list."""
         url = GogAPI.get_discounted_games_url(region=region, limit=limit, sort=sort)
-        log_event(logger, "gog_fetch_started", url=url, region=region)
+        if page > 1:
+            # The URL builder in src/constants has no page argument; appending keeps that
+            # CRLF file out of the diff.
+            url = f"{url}&page={page}"
+        log_event(logger, "gog_fetch_started", url=url, region=region, sort=sort, page=page)
 
         data = await self.get(full_url=url)
         if not isinstance(data, dict) or "products" not in data:
             raise StoreSchemaChanged(store=self.store, detail="catalog payload has no products list", payload=data)
-
-        products = data.get("products") or []
-        log_event(logger, "gog_catalog_parsed", products=len(products))
-
-        deals: list[dict[str, Any]] = []
-        for product in products:
-            if len(deals) >= limit:
-                break
-            deal = self._parse_product(product)
-            if deal:
-                deals.append(deal)
-
-        log_event(logger, "gog_fetch_ok", deals=len(deals))
-        return deals
+        return data.get("products") or []
 
     async def fetch_filtered_games(
         self,

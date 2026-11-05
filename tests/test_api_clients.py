@@ -728,3 +728,97 @@ class TestGogTiers:
         deals = await GogClient().fetch_deals(region="us", limit=10)
 
         assert all("tier" in deal for deal in deals)
+
+
+class TestGogSliceMerge:
+    """``fetch_deals`` merges the popularity page and the second catalog page."""
+
+    @staticmethod
+    def product(app_id, discount="-50%"):
+        return {
+            "id": str(app_id),
+            "title": f"Game {app_id}",
+            "price": {"discount": discount, "final": "$9.99"},
+            "reviewsCount": 1_000,
+            "reviewsRating": 45,
+            "genres": [{"name": "RPG"}],
+        }
+
+    def client(self, monkeypatch, pages):
+        client = GogClient()
+        calls = []
+
+        async def fake_fetch_products(region, limit, sort, page=1):
+            calls.append(f"{sort}:p{page}")
+            rows = pages.get((sort, page), [])
+            if isinstance(rows, Exception):
+                raise rows
+            return rows
+
+        monkeypatch.setattr(client, "_fetch_products", fake_fetch_products)
+        return client, calls
+
+    async def test_merges_both_sorts_and_dedupes(self, monkeypatch):
+        client, calls = self.client(
+            monkeypatch,
+            {
+                ("popularity", 1): [self.product(1), self.product(2), self.product(3)],
+                ("discount", 2): [self.product(2), self.product(3), self.product(4)],
+            },
+        )
+
+        deals = await client.fetch_deals(limit=10)
+
+        assert calls == ["popularity:p1", "discount:p2"]
+        assert [deal["app_id"] for deal in deals] == ["1", "2", "3", "4"]
+
+    async def test_round_robin_keeps_both_sorts_under_a_tight_limit(self, monkeypatch):
+        client, _ = self.client(
+            monkeypatch,
+            {
+                ("popularity", 1): [self.product(10), self.product(11)],
+                ("discount", 2): [self.product(20), self.product(21)],
+            },
+        )
+
+        deals = await client.fetch_deals(limit=2)
+
+        assert [deal["app_id"] for deal in deals] == ["10", "20"]
+
+    async def test_explicit_sort_makes_one_request(self, monkeypatch):
+        client, calls = self.client(monkeypatch, {("popularity", 1): [self.product(1)]})
+
+        deals = await client.fetch_deals(limit=5, sort="popularity")
+
+        assert calls == ["popularity:p1"]
+        assert [deal["app_id"] for deal in deals] == ["1"]
+
+    async def test_one_broken_sort_still_returns_the_other(self, monkeypatch):
+        client, _ = self.client(
+            monkeypatch,
+            {
+                ("popularity", 1): [self.product(1)],
+                ("discount", 2): StoreSchemaChanged(store="gog", detail="no products"),
+            },
+        )
+
+        deals = await client.fetch_deals(limit=5)
+
+        assert [deal["app_id"] for deal in deals] == ["1"]
+
+    async def test_both_sorts_broken_raises(self, monkeypatch):
+        client, _ = self.client(
+            monkeypatch,
+            {
+                ("popularity", 1): StoreSchemaChanged(store="gog", detail="no products"),
+                ("discount", 2): StoreSchemaChanged(store="gog", detail="no products"),
+            },
+        )
+
+        with pytest.raises(StoreSchemaChanged):
+            await client.fetch_deals(limit=5)
+
+    async def test_pages_without_any_discount_return_nothing(self, monkeypatch):
+        client, _ = self.client(monkeypatch, {("popularity", 1): [self.product(1, "0%")], ("discount", 2): []})
+
+        assert await client.fetch_deals(limit=5) == []

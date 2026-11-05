@@ -145,6 +145,10 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
 - Tiers are per store: `src/models/tiers.py` holds both scales (Steam 100k/10k/1k review counts,
   GOG 10k/2k/500 plus a rating floor of 35). GOG carries a tier for ordering and display, but
   `apply_quality_filter` only drops Steam rows — GOG's page sits entirely inside Steam's long tail.
+- GOG's catalog is fetched as two slices (`CATALOG_SLICES`, page 1 popularity + page 2 discount)
+  merged round-robin by product id. Sorting does not move GOG's page; paging does — page 2 holds
+  the discounted titles page 1 buries. `_fetch_products(..., page)` appends `&page=N` itself so
+  the CRLF URL builder in `src/constants/api_endpoints.py` stays untouched.
 - A game is free only when Epic reports `discountPercentage == 0` or `discountPrice == 0`;
   a 100%-off label on a paid promotion is a discount, not a giveaway.
 - `MIN_DISCOUNT` (operator-set, default 50) filters `/cek`, `/toko` and the genre listing;

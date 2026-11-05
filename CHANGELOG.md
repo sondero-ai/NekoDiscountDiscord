@@ -32,6 +32,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Steam only, because GOG's entire page sits inside Steam's long tail and it supplies most of the
   push. Live check: `region=id` push field 4 became a GOG title
   (`Painkiller Black Edition — A · 2.5k ulasan`).
+- **The GOG catalog is read in two slices, not one.** `GogClient.fetch_deals` merges page 1
+  (`sortBy=popularity`) with page 2 (`sortBy=discount&page=2`) round-robin, deduped by product id.
+  Measured: the sort key does not move GOG's page (popularity and discount start with the same 50
+  products and the same 14 discounted rows); paging does — page 2 adds 22 discounted products.
+  GOG deals per region went 14 → 36 (`gog_catalog_parsed slice=popularity:p1 deals=14`,
+  `slice=discount:p2 deals=22`, `gog_fetch_ok deals=36 slices=2 failed=0`); a slice that stops
+  parsing is logged as `gog_catalog_slice_failed` and the other still answers.
 - **The daily push shows the Steam tier.** `format_tier_line` appends
   `> ⭐ **Tier**: A · 12.5k reviews` to Steam entries (review counts abbreviated;
   `field.tier` / `field.reviews` localized in `en` and `id`). Rows without review data

@@ -17,6 +17,8 @@ FIXTURES_DIR = Path(__file__).parent / "fixtures"
 # also contain "cc=id"/"featuredcategories"-adjacent markers, so every search marker has
 # to precede "cc=id".
 ROUTE_MARKERS = {
+    "currencyCode=IDR&sortBy=discount&page=2": "gog_catalog_page2_id.json",
+    "currencyCode=USD&sortBy=discount&page=2": "gog_catalog_page2_us.json",
     "maxprice=free&sort_by=Discount_DESC&infinite=1&cc=id": "steam_search_free_id.json",
     "maxprice=free&sort_by=Discount_DESC&infinite=1&cc=us": "steam_search_free_us.json",
     "sort_by=Discount_DESC&infinite=1&cc=id": "steam_search_discount_id.json",

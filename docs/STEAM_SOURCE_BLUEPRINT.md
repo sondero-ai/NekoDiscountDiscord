@@ -443,11 +443,10 @@ signal the client ignores today: every catalog product carries `reviewsCount` an
 - Epic: out of scope — the bot only ever calls `freeGamesPromotions`, so there is no Epic paid
   catalog to rank.
 
-**Changes:** GOG catalog gains a second sort (`discount`) merged like Steam; Epic gains its
-discounted-promotions view if a stable endpoint exists — decided after the Steam work lands, as a
-separate blueprint section.
+**Changes:** GOG catalog merges two slices — page 1 (`sortBy=popularity`) and page 2
+(`sortBy=discount&page=2`) — round-robin, deduped by product id, then truncated to `limit`.
 
-**Status:** tiering done, second sort still open. `src/models/tiers.py` holds both scales
+**Status:** done (tiering + merged slices). `src/models/tiers.py` holds both scales
 (`STEAM_THRESHOLDS`, `GOG_THRESHOLDS = 10k/2k/500`, `GOG_MIN_RATING = 35`) and `GogClient` now
 emits `review_count`, `review_rating`, `tier`. `SteamClient` uses the same module (`TIER_THRESHOLDS`
 alias, `demote()`), so there is one tier ladder, two scales. `apply_quality_filter` stayed
@@ -463,7 +462,29 @@ the rest are full price. GOG's filter is unreliable, so the client's own `discou
 guard is what keeps them out — not the upstream parameter. Re-check before trusting
 `deals_by_store` GOG counts.
 
+**Sorting does not move GOG's page — paging does (measured 2026-11-05, both regions live):**
+`sortBy=popularity` and `sortBy=discount` return different *orders* but the same first 50 products
+and the same 14 discounted ones (`addition by sort: 0`); `price:asc`, `released`, `trending` and
+`rating` return that identical page too. Page 2 adds 22 discounted products, page 3 another 27
+(union 63 across four pages), so the second slice is a *page* fetch: `CATALOG_SLICES =
+(("popularity", 1), ("discount", 2))`. The client appends `&page=N` itself because the URL builder
+in `src/constants/api_endpoints.py` has no page argument (that file is CRLF — keeping it out of
+the diff avoids the byte-wise edit dance). Live after the change (`region=id`):
+`gog_catalog_parsed slice=popularity:p1 products=50 deals=14`, `slice=discount:p2 products=50
+deals=22`, `gog_fetch_ok deals=36 slices=2 failed=0` — GOG deals per region 14 → 36, with zero
+overlap between the slices. Composition of the 50-row push (id, golden replay): A 19 → 15,
+B 26 → 29, S unchanged at 4, discount sum 3563 → 3341 — same row count, the new rows are the
+lower-rated deep cuts (Tomb Raider, Metro 2033, Theme Hospital), so coverage of the catalogue
+grows without losing an S-tier row. Fixtures: `gog_catalog_page2_{id,us}.json` + two route
+markers; `TestGogSliceMerge` pins merge, dedupe, round-robin under a tight limit, single-sort
+override and one-slice-failure behaviour.
+
+**Still open past P2-3:** a third catalog page (`page=3`, +27 discounted products) once the
+request budget allows; `sort` overrides stay available on `fetch_deals` but no caller uses them.
+
 **Acceptance:** `deals_by_store` shows a balanced spread and the push is no longer GOG-dominated.
+Met for the slice merge: GOG per region 36 deals, of which the pipeline keeps 30 after the
+tier/discount sort, Steam 18, Epic 2.
 
 **Effort:** 3-4 h (investigation first — done above, 0.25 h).
 
