@@ -478,6 +478,64 @@ class TestFetchGogDeals:
         assert deals[0]["title"] == "GOG Game"
 
 
+class TestStoreRowBudgets:
+    """Each store gets a row budget so the deepest catalogue cannot fill the listing."""
+
+    @staticmethod
+    def patch_stores(monkeypatch, deals):
+        monkeypatch.setattr(pipeline_module, "SteamClient", store_client(FakeStore(deals["Steam"])))
+        monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=FakeStore(deals["Epic Games"]): store)
+        monkeypatch.setattr(pipeline_module, "GogClient", lambda store=FakeStore(deals["GOG"]): store)
+
+    @staticmethod
+    def rows(store, count):
+        return [
+            {
+                "title": f"{store} {index}",
+                "store": store,
+                "app_id": str(index),
+                "price": "$1",
+                "discount_percent": 50 - (index % 10),
+            }
+            for index in range(count)
+        ]
+
+    async def test_each_store_is_capped(self, monkeypatch):
+        self.patch_stores(
+            monkeypatch,
+            {"Steam": self.rows("Steam", 40), "GOG": self.rows("GOG", 60), "Epic Games": self.rows("Epic Games", 2)},
+        )
+
+        deals = await pipeline_module.fetch_deals(limit=200)
+
+        counts = {}
+        for deal in deals:
+            counts[deal["store"]] = counts.get(deal["store"], 0) + 1
+        assert counts == {"Steam": 20, "GOG": 28, "Epic Games": 2}
+
+    async def test_a_store_filter_skips_the_cap(self, monkeypatch):
+        self.patch_stores(
+            monkeypatch,
+            {"Steam": self.rows("Steam", 40), "GOG": self.rows("GOG", 60), "Epic Games": []},
+        )
+
+        deals = await pipeline_module.fetch_deals(store_filter="GOG", limit=200)
+
+        assert len(deals) == 60
+
+    async def test_the_cap_keeps_the_best_ranked_rows(self, monkeypatch):
+        # Deals are ranked (tier, then discount) before the cap, so a store loses its worst rows.
+        deals_in = [
+            {"title": f"GOG {index}", "store": "GOG", "app_id": str(index), "price": "$1", "discount_percent": index}
+            for index in range(30)
+        ]
+        self.patch_stores(monkeypatch, {"Steam": [], "GOG": deals_in, "Epic Games": []})
+
+        deals = await pipeline_module.fetch_deals(limit=200)
+
+        assert {deal["app_id"] for deal in deals} == {str(index) for index in range(2, 30)}
+
+
 class TestPriceHistoryRecording:
     """The pipeline is the only writer of the price history; it also decides the ATL flag."""
 

@@ -223,9 +223,12 @@ discount block, so free-to-play titles are not announced as giveaways.
 
 `deal_pipeline` then applies `apply_quality_filter` (drops Steam rows below 500
 reviews or of tier `C`, never touches stores without review data, never drops a live
-giveaway) and `sort_by_tier_then_discount` (tier first, discount second). Steam is
-capped at `STEAM_MAX_ROWS = 20` per multi-store result, because it enumerates its
-whole discounted catalogue while GOG and Epic list one page.
+giveaway) and `sort_by_tier_then_discount` (tier first, discount second). Each store is then
+trimmed to a row budget (`STORE_MAX_ROWS`: Steam 20, GOG 28) in a multi-store result, keeping the
+best-ranked rows, because both enumerate far more of their catalogue than one listing can hold
+(Steam ~200 rows per region, GOG 90 at the current page size) and the deepest catalogue would
+otherwise fill all 50 slots. A single-store request skips the budget: its depth is the answer.
+Epic's handful always fits.
 
 The tier shows up in both surfaces through one function: `notification_formatter.deal_row`
 returns the `(field_name, field_value)` pair every message uses, so a `/cek` row and a push row

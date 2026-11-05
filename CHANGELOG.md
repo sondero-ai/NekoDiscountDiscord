@@ -129,6 +129,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.1.0] - 2026-11-04
 
 ### Changed
+- **Each store has a row budget in a multi-store result.** GOG read two 100-product pages and
+  filled 46 of the listing's 50 slots, leaving Epic and Steam a handful. `STORE_MAX_ROWS` caps every
+  store the same way (`Steam: 20`, `GOG: 28`), keeping the best-ranked rows — the deals are ordered
+  before the cap, so a store loses its worst rows, not an arbitrary slice. A single-store request
+  (`/cek store:gog`) skips the budget.
 - **GOG catalog pages are read at the endpoint's maximum page size.** The two slices were
   `limit=50` pages (`popularity` page 1 + `discount` page 2); the sort key moves nothing — a raw
   check shows `popularity` and `discount` return the same 100 ids in the same order — while a bigger

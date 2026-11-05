@@ -29,9 +29,30 @@ from src.services.deal_filters import (
 from src.services.price_history import price_history_manager
 from src.utils.logger import log_event, logger
 
-#: Steam rows allowed into a multi-store result. Steam enumerates its whole discounted
-#: catalogue (up to ~200 rows per region); without a cap it buries GOG and Epic.
+#: Rows allowed per store in a multi-store result. Each store enumerates its own discounted
+#: catalogue at its own depth - Steam up to ~200 rows per region, GOG 90 at the current page size -
+#: and without a budget the deepest catalogue fills the whole 50-row listing. Steam gets 20 (its
+#: rows duplicate GOG's long tail most often), GOG 28, and Epic's handful always fits.
 STEAM_MAX_ROWS = 20
+GOG_MAX_ROWS = 28
+STORE_MAX_ROWS: dict[str, int] = {"Steam": STEAM_MAX_ROWS, "GOG": GOG_MAX_ROWS}
+
+
+def _cap_store_rows(deals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Trim every store to its row budget (``STORE_MAX_ROWS``), keeping its best-ranked rows.
+
+    The caller ranks the deals before this runs, so "best" is whatever ``sort_by_tier_then_discount``
+    put first. A single-store request skips this: the caller asked for that store, so its depth is
+    the answer.
+    """
+    for store, budget in STORE_MAX_ROWS.items():
+        rows = [deal for deal in deals if deal.get("store") == store]
+        if len(rows) <= budget:
+            continue
+        keep = {id(deal) for deal in rows[:budget]}
+        deals = [deal for deal in deals if deal.get("store") != store or id(deal) in keep]
+        log_event(logger, "deals_store_capped", store=store, before=len(rows), kept=budget)
+    return deals
 
 
 async def _fetch_store(
@@ -176,15 +197,10 @@ async def fetch_deals(
         # Rank by tier first so the cap and the final list both favour the best games.
         all_deals = sort_by_tier_then_discount(all_deals)
 
-        # One store must not fill the whole list: Steam now enumerates the entire discounted
-        # catalogue while GOG and Epic list one page, so Steam is capped when several stores
-        # are queried.
+        # One store must not fill the whole list: Steam enumerates its whole discounted catalogue
+        # and GOG reads two 100-product pages, so both are capped when several stores are queried.
         if not store_filter:
-            steam_rows = [deal for deal in all_deals if deal.get("store") == "Steam"]
-            if len(steam_rows) > STEAM_MAX_ROWS:
-                keep = {id(deal) for deal in steam_rows[:STEAM_MAX_ROWS]}
-                all_deals = [deal for deal in all_deals if deal.get("store") != "Steam" or id(deal) in keep]
-                log_event(logger, "deals_store_capped", store="Steam", before=len(steam_rows), kept=STEAM_MAX_ROWS)
+            all_deals = _cap_store_rows(all_deals)
 
         # Quality gate: Steam rows without review data are the long tail (see docs).
         all_deals = apply_quality_filter(all_deals)

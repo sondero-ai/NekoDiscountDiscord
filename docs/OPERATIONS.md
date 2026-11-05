@@ -153,7 +153,7 @@ and closes inside two ticks (30 minutes) can be missed. The daily push remains t
 | `gog_catalog_parsed` | one GOG catalog page parsed: `slice=discount:p1` / `discount:p2`, `products` vs `deals` (expect ~33 / ~57 discounted per 100-product page) |
 | `gog_catalog_slice_failed` | one GOG slice stopped parsing while the other still answered |
 | `gog_fetch_ok` | merged GOG result: `deals`, `slices`, `failed` |
-| `deals_store_capped` | Steam rows dropped to `STEAM_MAX_ROWS` in a multi-store result |
+| `deals_store_capped` | a store was trimmed to its budget (`STORE_MAX_ROWS`: Steam 20, GOG 28) in a multi-store result |
 | `<store>_fetch_failed` | that store raised `StoreError`; the other stores still returned data |
 | `deals_by_store` | per-store counts after enrichment |
 | `deal_filter_applied` | `search_term` / `genre` / `min_discount` / `tier` filter, matched vs total |
@@ -227,3 +227,8 @@ tar czf ~/neko-state-$(date +%F).tgz -C /home/boxd/projects/neko-discount/data \
 
 Stop the unit before restoring, and keep the previous `data/` as
 `data/backup-<timestamp>/` — the start-up migration already uses that naming.
+
+Those migration directories are one-off: each one holds files the migration moved out of the
+working directory, and the migration does not recreate it once the file is gone. They can be
+pruned once the `data/` copies are confirmed; the first set was archived to
+`/home/boxd/neko-state-backups-2026-11-05.tgz` and removed.

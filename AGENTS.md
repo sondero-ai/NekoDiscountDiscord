@@ -129,7 +129,8 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
   and is only the logged fallback. Steam rows carry `review_count` / `review_label` / `tier`
   (S ≥100k reviews, A ≥10k, B ≥1k, C below; a negative label demotes one step).
   `deal_pipeline` drops tier-C and sub-500-review Steam rows (`apply_quality_filter`), orders by
-  tier then discount, and caps Steam at `STEAM_MAX_ROWS = 20` so it cannot bury GOG and Epic.
+  tier then discount, and trims each store to its budget (`STORE_MAX_ROWS`: Steam 20, GOG 28) so
+  one catalogue cannot bury the others.
   The daily push renders the tier through `notification_formatter.format_tier_line`
   (`> ⭐ **Tier**: A · 12.5k reviews`); rows without review data get no line, so GOG/Epic
   output stays unchanged.
