@@ -42,6 +42,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   baseline now holds the full objects (39 commands; descriptions and parameters included).
 
 ### Added
+- `tools/free_giveaway_watch.py` — polls Steam's `specials=1&maxprice=free` search for `id` and
+  `us`, dedupes by app id in `data/free_giveaway_state.json` (atomic write, 120-day prune) and
+  announces each 100%-off promotion once. Dry run by default (prints, writes nothing); `--live`
+  posts to `$FREE_GIVEAWAY_WEBHOOK`. Verified against a local capture server: run 1 posts the live
+  giveaway `app_id 4693960`, run 2 posts nothing. Not scheduled yet.
+- `tests/test_free_giveaway_watch.py` — 20 cases covering state loading, pruning, dedupe across
+  regions, dry-run purity, webhook validation, and the retry-on-failure state.
 - `tests/fixtures/steam_search_*.json` — recorded search payloads for `id`/`us`
   (`Discount_DESC`, `Reviews_DESC`, `maxprice=free`) plus `steam_free_*` and
   `steam_featured_*` scenarios in the golden baseline.

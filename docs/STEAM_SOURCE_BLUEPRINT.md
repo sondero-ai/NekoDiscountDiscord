@@ -380,6 +380,16 @@ over `src/ tests/ tools/` returns nothing; `make check` = 684 passed; command tr
 **Why:** a 100%-off window can open and close between two daily pushes at 09:00 WIB. The daily
 push is the wrong instrument for it.
 
+**Status:** implemented, **not scheduled**. `tools/free_giveaway_watch.py` polls
+`specials=1&maxprice=free` for both regions, dedupes by app id against
+`$NEKO_DATA_DIR/free_giveaway_state.json` (atomic write, 120-day prune), and posts to
+`$FREE_GIVEAWAY_WEBHOOK` only with `--live`. A dry run prints and writes nothing, so it cannot
+swallow a giveaway the live run should announce. Verified end to end without Discord: a local
+capture server received exactly one payload for `app_id 4693960` (the live hit), the state recorded
+it, and the immediate second run posted nothing. Tests: `tests/test_free_giveaway_watch.py`
+(20 cases, no network). The operator still decides the cadence (15 min proposed) and the target
+channel; until then it runs as a dry run only.
+
 **Changes:** a Hermes cron job (or a systemd timer, operator's choice) running every 15 minutes,
 calling a small entry point that runs only the `specials=1&maxprice=free` query and posts a deal
 only when the app id was not already announced — state in `data/` (same pattern as the CI watcher's
@@ -458,7 +468,7 @@ separate blueprint section.
 | 7 | P1-2 tier ordering + display | done — ordering, cap and the embed tier line live (700 tests green) |
 | 8 | P1-3 tripwires | done — new log events documented, healthcheck green on the search path |
 | 9 | P1-4 SteamSpy removal | done — no `steamspy` references, 684 tests green, command tree identical |
-| 10 | P2-* | not started |
+| 10 | P2-1 free-to-keep watcher | built + verified on a capture server, dry run only, schedule pending |
 
 After every gate: `make check` → `sudo systemctl restart neko-discount` → `journalctl -u
 neko-discount -n 50` → smoke `/status`, `/cek`, `/gratis` → confirm a scan line in the journal.

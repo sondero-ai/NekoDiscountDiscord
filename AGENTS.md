@@ -65,7 +65,8 @@ src/constants/           endpoints, colours, emojis, defaults
 src/locales/             en / id message catalogues
 tests/                   pytest suite + recorded API fixtures
 tools/                   dump_commands.py, baseline_commands.json, update_store_golden.py,
-                         probe_steam_source.py (re-measure the Steam deal sources)
+                         probe_steam_source.py (re-measure the Steam deal sources),
+                         free_giveaway_watch.py (free-to-keep watcher, dry run by default)
 docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
                          REFACTOR_BLUEPRINT, STEAM_SOURCE_BLUEPRINT
 ```

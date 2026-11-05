@@ -94,6 +94,34 @@ sudo systemctl disable --now gh-ci-watch.timer   # stop watching
 `gh` must be authenticated as an account with the `workflow` scope, otherwise a
 re-dispatch is rejected: `gh auth refresh -h github.com -s workflow`.
 
+## Free-to-keep watcher (not scheduled yet)
+
+`tools/free_giveaway_watch.py` polls the Steam `specials=1&maxprice=free` search for the
+`id` and `us` regions and reports every 100%-off promotion once. One process run is one
+poll; it is meant for a scheduled job (Hermes cron script job, or a systemd timer).
+
+```bash
+cd /home/boxd/projects/neko-discount
+.venv/bin/python -m tools.free_giveaway_watch --json            # dry run (default): prints, writes nothing
+FREE_GIVEAWAY_WEBHOOK=<discord webhook url> \
+  .venv/bin/python -m tools.free_giveaway_watch --live          # posts and records the state
+```
+
+- State: `$NEKO_DATA_DIR/free_giveaway_state.json` (`data/` by default), keyed by Steam app
+  id, pruned after 120 days, replaced atomically. A dry run never touches it, so a dry run
+  cannot swallow a giveaway the live run should announce.
+- Exit codes: `0` ok, `2` `--live` without a valid Discord webhook URL, `3` a post failed
+  (the state is rewritten without that app id, so the next tick retries it).
+- `--region` (repeatable), `--state` and `--webhook` override the defaults;
+  `tests/test_free_giveaway_watch.py` drives every branch without network or Discord.
+- Trade-off: the search page is ordered by discount and only lists a handful of rows per
+  region, so a giveaway that opens and closes inside one polling interval can be missed.
+  The daily push remains the backstop.
+
+Status: **implemented, not scheduled** — verified end to end against a local capture
+server (one post for `app_id 4693960`, a second run posts nothing); the live Discord
+webhook and the cadence need the operator's go-ahead.
+
 ## Log events worth grepping
 
 | Event | Meaning |
