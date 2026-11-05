@@ -79,6 +79,11 @@ dead unit independently of the cron job.
 gh binary, the platform status, the state file and the webhook, which is how
 `tests/test_ci_watch.py` exercises every branch without touching GitHub or Discord.
 
+Status: **disabled on 2026-11-04** by operator request — the auto-dispatch loop generated a
+GitHub Actions run (and a notification email) every 10 minutes for a head SHA that never
+produced a matching run. Re-enable with `sudo systemctl enable --now gh-ci-watch.timer`
+after fixing that matching logic.
+
 ```bash
 sudo systemctl start gh-ci-watch.service     # one tick now
 journalctl -u gh-ci-watch.service -n 20 -o cat
