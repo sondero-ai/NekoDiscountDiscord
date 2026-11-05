@@ -64,8 +64,10 @@ src/utils/               config, logging, rate limiting, security, themes
 src/constants/           endpoints, colours, emojis, defaults
 src/locales/             en / id message catalogues
 tests/                   pytest suite + recorded API fixtures
-tools/                   dump_commands.py, baseline_commands.json, update_store_golden.py
-docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING
+tools/                   dump_commands.py, baseline_commands.json, update_store_golden.py,
+                         probe_steam_source.py (re-measure the Steam deal sources)
+docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
+                         REFACTOR_BLUEPRINT, STEAM_SOURCE_BLUEPRINT
 ```
 
 ## Rules
@@ -118,6 +120,17 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING
 
 ## Semantics worth knowing
 
+- Steam deals come from `store.steampowered.com/search/results/?specials=1` (two sorts merged
+  round-robin), **not** the featuredcategories carousel, which lists 10 items with no review data
+  and is only the logged fallback. Steam rows carry `review_count` / `review_label` / `tier`
+  (S ≥100k reviews, A ≥10k, B ≥1k, C below; a negative label demotes one step).
+  `deal_pipeline` drops tier-C and sub-500-review Steam rows (`apply_quality_filter`), orders by
+  tier then discount, and caps Steam at `STEAM_MAX_ROWS = 20` so it cannot bury GOG and Epic.
+  Rationale and measurements: `docs/STEAM_SOURCE_BLUEPRINT.md`; re-measure with
+  `python tools/probe_steam_source.py --region id`.
+- A Steam row is a giveaway only when the `maxprice=free` search returns it **with** a discount
+  block: a zero price without one is free-to-play (Dota 2, CS2), not a 100%-off promo.
+  `is_free_deal` accepts `Rp 0` / `IDR 0` / `$0.00` prices.
 - A game is free only when Epic reports `discountPercentage == 0` or `discountPrice == 0`;
   a 100%-off label on a paid promotion is a discount, not a giveaway.
 - `MIN_DISCOUNT` (operator-set, default 50) filters `/cek`, `/toko` and the genre listing;
