@@ -101,6 +101,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   store search (the measurement behind `docs/STEAM_SOURCE_BLUEPRINT.md`).
 
 ### Fixed
+- **A GOG catalogue entry with a null `price` no longer kills the store.** `product.get("price", {})`
+  returns `None` — not `{}` — when the key exists with a null value, so `_parse_discount` raised
+  `AttributeError: 'NoneType' object has no attribute 'get'`, the page failed, and every deal from
+  that page was lost (the watchdog caught it as `gog_store: AttributeError`). The parser now rejects
+  a non-dict price block per product, tolerates a null `finalMoney`, and catches `AttributeError` /
+  `KeyError` in the per-product guard so one bad entry cannot take the whole store down.
 - **The log rotates, and the tests no longer write into it.** `logs/bot.log` was a plain
   `FileHandler` that had reached 20 MiB with no rotation and no cap, on a host that bills per GiB
   written. It is a `RotatingFileHandler` now (5 MiB, five files). The test suite and

@@ -165,17 +165,22 @@ class GogClient(BaseAPIClient):
             The deal dict, or None when the product carries no discount.
         """
         try:
-            discount_percent = self._parse_discount(product.get("price", {}))
+            # ``price`` is present-and-null on some catalogue entries (unpriced or delisted
+            # products), so ``.get("price", {})`` is not enough - it returns None, not {}.
+            price = product.get("price")
+            if not isinstance(price, dict):
+                return None
+
+            discount_percent = self._parse_discount(price)
             if discount_percent <= 0:
                 return None
 
-            price = product.get("price", {})
             review_count = int(product.get("reviewsCount") or 0)
             review_rating = self._parse_rating(product.get("reviewsRating"))
             return {
                 "title": product.get("title", "Unknown"),
                 "store": "GOG",
-                "price": price.get("final") or self._format_money(price.get("finalMoney", {})),
+                "price": price.get("final") or self._format_money(price.get("finalMoney") or {}),
                 "thumbnail": product.get("coverVertical") or product.get("coverHorizontal", ""),
                 "genres": self._join_genres(product.get("genres", [])),
                 "discount_percent": discount_percent,
@@ -187,7 +192,9 @@ class GogClient(BaseAPIClient):
                 "review_rating": review_rating,
                 "tier": tier_from_gog_reviews(review_count, review_rating),
             }
-        except (TypeError, ValueError) as e:
+        except (AttributeError, KeyError, TypeError, ValueError) as e:
+            # One malformed product must never take the store down: the catalogue is an external
+            # payload and a single null where a block was expected used to fail the whole scan.
             logger.warning(f"⚠️ Skipping GOG product {product.get('title', '?')}: {e}")
             return None
 
@@ -200,12 +207,15 @@ class GogClient(BaseAPIClient):
             return None
 
     @staticmethod
-    def _parse_discount(price: dict[str, Any]) -> int:
-        """Extract the discount percentage from a catalog price block.
+    def _parse_discount(price: dict[str, Any] | None) -> int:
+        """Extract the discount percentage from a catalog price block (0 when there is none).
 
         The API reports it as a string such as ``-30%``; when it is absent the
         percentage is derived from base vs final amount.
         """
+        if not isinstance(price, dict):
+            return 0
+
         raw = price.get("discount")
         if isinstance(raw, str) and raw.strip():
             digits = "".join(ch for ch in raw if ch.isdigit())
@@ -214,15 +224,17 @@ class GogClient(BaseAPIClient):
         if isinstance(raw, (int, float)):
             return abs(int(raw))
 
-        base = _to_float(price.get("baseMoney", {}).get("amount"))
-        final = _to_float(price.get("finalMoney", {}).get("amount"))
+        base = _to_float((price.get("baseMoney") or {}).get("amount"))
+        final = _to_float((price.get("finalMoney") or {}).get("amount"))
         if base and final and final < base:
             return int(round((base - final) / base * 100))
         return 0
 
     @staticmethod
-    def _format_money(money: dict[str, Any]) -> str:
+    def _format_money(money: dict[str, Any] | None) -> str:
         """Format a ``finalMoney`` block when the display string is missing."""
+        if not isinstance(money, dict):
+            money = {}
         amount = money.get("amount")
         currency = money.get("currency", "")
         return f"{amount} {currency}".strip() if amount else "N/A"

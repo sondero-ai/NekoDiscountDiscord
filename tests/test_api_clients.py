@@ -730,6 +730,59 @@ class TestGogTiers:
         assert all("tier" in deal for deal in deals)
 
 
+class TestGogMalformedProducts:
+    """A catalogue entry with a null where a block belongs must not take the store down."""
+
+    async def test_a_null_price_block_is_skipped(self):
+        from src.api.gog_client import GogClient
+
+        assert GogClient()._parse_product({"id": "1", "title": "No price", "price": None}) is None
+
+    async def test_a_missing_price_key_is_skipped(self):
+        from src.api.gog_client import GogClient
+
+        assert GogClient()._parse_product({"id": "1", "title": "No price"}) is None
+
+    async def test_a_null_money_block_still_parses(self):
+        from src.api.gog_client import GogClient
+
+        deal = GogClient()._parse_product(
+            {"id": "1", "title": "Priced", "price": {"discount": "-50%", "final": None, "finalMoney": None}}
+        )
+
+        assert deal is not None
+        assert deal["price"] == "N/A"
+        assert deal["discount_percent"] == 50
+
+    async def test_a_null_beside_valid_rows_does_not_fail_the_page(self, monkeypatch):
+        from src.api.gog_client import GogClient
+
+        client = GogClient()
+        rows = [
+            {"id": "1", "title": "Good", "price": {"discount": "-60%", "final": "$4"}},
+            {"id": "2", "title": "Null price", "price": None},
+            {"id": "3", "title": "Bad type", "price": "not-a-dict"},
+            {"id": "4", "title": "No discount", "price": {"discount": "0%"}},
+            {"id": "5", "title": "Also good", "price": {"discount": "-20%", "final": "$8"}},
+        ]
+
+        async def fake_fetch_products(region, limit, sort, page=1):
+            return rows if page == 1 else []
+
+        monkeypatch.setattr(client, "_fetch_products", fake_fetch_products)
+
+        deals = await client.fetch_deals(limit=10)
+
+        assert [deal["app_id"] for deal in deals] == ["1", "5"]
+
+    def test_the_discount_parser_accepts_nothing(self):
+        from src.api.gog_client import GogClient
+
+        assert GogClient()._parse_discount(None) == 0
+        assert GogClient()._parse_discount({}) == 0
+        assert GogClient()._format_money(None) == "N/A"
+
+
 class TestGogSliceMerge:
     """``fetch_deals`` merges two pages of the same catalog sort.
 
