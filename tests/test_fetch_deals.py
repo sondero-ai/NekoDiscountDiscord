@@ -325,8 +325,6 @@ STEAM_FEATURED_PAYLOAD = {
     "top_sellers": {"items": [{"id": 2, "name": "Seller", "final_price": 499, "discount_percent": 75}]},
 }
 
-STEAMSPY_PAYLOAD = {"10": {"name": "Spy Game", "discount": 40, "price": 6.0, "genre": "Action"}}
-
 EPIC_PAYLOAD = {
     "data": {
         "Catalog": {
@@ -390,14 +388,6 @@ class TestFetchSteamDeals:
         assert [deal["title"] for deal in deals] == ["Special", "Seller"]
         assert deals[0]["genres"] == "RPG"
         assert deals[0]["price"] == "Diskon 50% - $9.99"
-
-    async def test_steamspy_payload(self, monkeypatch):
-        session = patch_session(monkeypatch, [FakeHTTPResponse(200, STEAMSPY_PAYLOAD)])
-
-        deals = await fetch_deals_module.fetch_steam_deals("us", endpoint="top100in2weeks")
-
-        assert deals[0]["title"] == "Spy Game"
-        assert "steamspy" in session.calls[0]["url"]
 
     async def test_non_200_status_raises(self, monkeypatch):
         patch_session(monkeypatch, [FakeHTTPResponse(500, None)])

@@ -26,7 +26,6 @@ ROUTE_MARKERS = {
     "cc=id": "steam_featured_id.json",
     "countryCode=ID": "gog_catalog_id.json",
     "featuredcategories": "steam_featured_us.json",
-    "steamspy": "steam_top100_us.json",
     "freeGamesPromotions": "epic_free_us.json",
     "catalog.gog.com": "gog_catalog_us.json",
 }
@@ -114,7 +113,6 @@ def scenario_calls(module) -> dict[str, object]:
         "steam_featured_id": lambda: module.fetch_steam_deals("id", source="featured"),
         "steam_free_us": call("fetch_steam_free_specials"),
         "steam_free_id": lambda: module.fetch_steam_free_specials("id"),
-        "steam_steamspy_top100_us": lambda: module.fetch_steam_deals("us", endpoint="top100in2weeks"),
         "epic_free_us": call("fetch_epic_deals"),
         "epic_free_id": lambda: module.fetch_epic_deals("id"),
         "gog_catalog_us": call("fetch_gog_deals"),

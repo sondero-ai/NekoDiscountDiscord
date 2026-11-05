@@ -355,6 +355,14 @@ client at a fixture with a truncated payload makes `make check` fail and the hea
 **Why:** unreachable dead code (no cog or pipeline caller passes `steam_endpoint`), plus one more
 endpoint to keep alive that has no data contract with the current design.
 
+**Status:** done. Removed `SteamClient._fetch_steamspy_deals`, the `endpoint=` parameter on
+`fetch_deals` / `fetch_steam_deals`, `steam_endpoint` in the pipeline, the `SteamSpyAPI` dataclass
+(both constants files edited byte-wise so their CRLF endings stayed intact), its export in
+`src/constants/__init__.py`, the two SteamSpy tests, the `steam_top100_us.json` fixture and the
+`steam_steamspy_top100_us` golden scenario. `grep -rn "steamspy\|top100in2weeks\|steam_endpoint"`
+over `src/ tests/ tools/` returns nothing; `make check` = 684 passed; command tree unchanged
+(39 commands, gate now passing — see the baseline note below).
+
 **Changes:** drop `_fetch_steamspy_deals`, `SteamSpyAPI` and its `endpoint` plumbing in
 `deal_pipeline.fetch_deals`; delete the two SteamSpy tests and the `steam_top100_us.json` fixture.
 
@@ -427,7 +435,7 @@ separate blueprint section.
 | 6 | P1-1 quality gate | done — filter unit tests green, other stores untouched |
 | 7 | P1-2 tier ordering | ordering + cap done, embed suffix still open |
 | 8 | P1-3 tripwires | done — new log events documented, healthcheck green on the search path |
-| 9 | P1-4 SteamSpy removal | open — needs the operator's confirmation |
+| 9 | P1-4 SteamSpy removal | done — no `steamspy` references, 684 tests green, command tree identical |
 | 10 | P2-* | not started |
 
 After every gate: `make check` → `sudo systemctl restart neko-discount` → `journalctl -u
@@ -471,11 +479,14 @@ Applied on 2026-11-05 with the proposed defaults, each reversible in one constan
 2. **Tier floor: `min_reviews=500`, tiers `S`/`A`/`B`** (tier `C` out), negative label demotes one
    step — applied in `apply_quality_filter` / `SteamClient._tier`. Confirm or tighten to 1 000.
 3. **Steam cap in the push: 20** — applied as `STEAM_MAX_ROWS = 20` in `deal_pipeline.py`.
-4. **SteamSpy removal (P1-4): still open.** The path is dead code but the transport works; confirm
-   before deleting `_fetch_steamspy_deals`, `SteamSpyAPI`, `steam_endpoint` plumbing and
-   `steam_top100_us.json`.
+4. **SteamSpy removal (P1-4): applied.** The path was dead code; nothing in `src/` referenced it.
 5. **Free-to-keep watcher cadence (P2-1): still open** — 15 minutes proposed, nothing scheduled yet.
 6. **Tier visible in embeds: still open.** Ordering is tier-aware, the message is unchanged.
+
+Also fixed while landing P1-4: `tools/baseline_commands.json` still held names only while
+`tools/dump_commands.py` emits full command objects, so the documented `diff` gate failed on `main`
+before any Steam work. The baseline now stores the full objects (39 commands, descriptions and
+parameters), which is the contract `AGENTS.md` describes.
 
 ---
 

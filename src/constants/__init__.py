@@ -7,7 +7,7 @@ By keeping all constants in one place, we ensure consistency and make
 it easy to update values without searching through the codebase.
 
 Submodules:
-    - api_endpoints: API URLs for Steam, Epic Games, GOG, and SteamSpy
+    - api_endpoints: API URLs for Steam, Epic Games and GOG
     - colors: Discord embed colors with EmbedColors class
     - emojis: Emoji definitions with Emojis class
     - defaults: Default configuration values with DefaultConfig dataclass
@@ -33,7 +33,6 @@ from src.constants.api_endpoints import (
     EpicAPI,
     GogAPI,
     SteamAPI,
-    SteamSpyAPI,
 )
 from src.constants.colors import EmbedColors
 from src.constants.defaults import (
@@ -48,7 +47,6 @@ from src.constants.emojis import DIVIDER, EMOJIS, Emojis
 __all__ = [
     # API Endpoints
     "SteamAPI",
-    "SteamSpyAPI",
     "EpicAPI",
     "GogAPI",
     "API_TIMEOUT_SECONDS",

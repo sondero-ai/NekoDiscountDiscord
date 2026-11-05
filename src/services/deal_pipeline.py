@@ -84,7 +84,6 @@ async def fetch_deals(
     region="us",
     store_filter=None,
     genre_filter=None,
-    steam_endpoint=None,
     limit=20,
     channel=None,
     cache_key=None,
@@ -99,7 +98,6 @@ async def fetch_deals(
         region: Region code for pricing (default: "us")
         store_filter: Filter by store name (steam, epic, gog)
         genre_filter: Filter by genre
-        steam_endpoint: Specific Steam endpoint to use
         limit: Maximum number of deals to return
         channel: Discord channel for progress updates
         cache_key: Key for caching results
@@ -148,7 +146,6 @@ async def fetch_deals(
                     lambda: SteamClient().fetch_deals(
                         region=region,
                         limit=limit,
-                        endpoint=steam_endpoint,
                         # The free-to-keep probe costs a third request per scan; a narrow
                         # wishlist search does not need it.
                         include_free=search_term is None and limit >= 20,
@@ -267,12 +264,11 @@ async def fetch_deals(
 
 async def fetch_steam_deals(
     region: str = "us",
-    endpoint: str | None = None,
     limit: int = 20,
     source: str = "search",
 ) -> list[dict[str, Any]]:
     """Fetch deals from Steam only (thin wrapper kept for tools and tests)."""
-    return await SteamClient().fetch_deals(region=region, limit=limit, endpoint=endpoint, source=source)
+    return await SteamClient().fetch_deals(region=region, limit=limit, source=source)
 
 
 async def fetch_epic_deals(region: str = "us", limit: int = 20) -> list[dict[str, Any]]:

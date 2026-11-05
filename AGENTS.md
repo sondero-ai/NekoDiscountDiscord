@@ -98,7 +98,8 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
   `python tools/update_store_golden.py`, then **review the diff** — it means user-visible
   output changed.
 - `tools/dump_commands.py` prints the command tree without connecting to Discord; compare
-  against `tools/baseline_commands.json` (39 commands, same order).
+  against `tools/baseline_commands.json` with `diff` (39 commands; the baseline holds the full
+  objects, so a changed description or parameter fails it, not just a renamed command).
 
 `tests/conftest.py` sets `NEKO_DATA_DIR` to a per-test temp dir, so tests never touch
 `data/`. Test files are named after the module they cover (`test_cogs_<cog>.py`).

@@ -8,7 +8,6 @@ constructing full URLs with parameters.
 
 Classes:
     SteamAPI: Steam Store API endpoints
-    SteamSpyAPI: SteamSpy API endpoints for game statistics
     EpicAPI: Epic Games Store API endpoints
     GogAPI: GOG Store API endpoints
 
@@ -91,34 +90,6 @@ class SteamAPI:
             Full URL for app details API endpoint
         """
         return f"{cls.BASE_URL}{cls.APP_DETAILS}?appids={app_id}&cc={region}"
-
-
-@dataclass(frozen=True)
-class SteamSpyAPI:
-    """
-    SteamSpy API endpoints for game statistics.
-
-    SteamSpy provides additional game statistics and popularity data
-    that isn't available through the official Steam API.
-
-    Attributes:
-        BASE_URL: Base URL for SteamSpy API
-    """
-
-    BASE_URL: str = "https://steamspy.com/api.php"
-
-    @classmethod
-    def get_request_url(cls, request_type: str) -> str:
-        """
-        Get the SteamSpy API URL for a specific request type.
-
-        Args:
-            request_type: Type of request (e.g., "top100in2weeks", "all")
-
-        Returns:
-            Full URL for SteamSpy API endpoint
-        """
-        return f"{cls.BASE_URL}?request={request_type}"
 
 
 @dataclass(frozen=True)

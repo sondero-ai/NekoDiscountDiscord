@@ -9,6 +9,5 @@
   "steam_featured_id.json": "https://store.steampowered.com/api/featuredcategories?cc=id",
   "epic_free_us.json": "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?country=US",
   "gog_catalog_us.json": "https://catalog.gog.com/v1/catalog?limit=50&price=discounted&productType=in%3Agame&countryCode=US&locale=en-US&currencyCode=USD&sortBy=popularity",
-  "gog_catalog_id.json": "https://catalog.gog.com/v1/catalog?limit=50&price=discounted&productType=in%3Agame&countryCode=ID&locale=en-US&currencyCode=IDR&sortBy=popularity",
-  "steam_top100_us.json": "https://steamspy.com/api.php?request=top100in2weeks"
+  "gog_catalog_id.json": "https://catalog.gog.com/v1/catalog?limit=50&price=discounted&productType=in%3Agame&countryCode=ID&locale=en-US&currencyCode=IDR&sortBy=popularity"
 }

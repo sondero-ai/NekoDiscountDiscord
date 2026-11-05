@@ -1,44 +1,373 @@
 {
  "count": 39,
  "commands": [
-  "about",
-  "addgame",
-  "cek",
-  "channel_subscribe",
-  "channel_unsubscribe",
-  "clearwishlist",
-  "diskon",
-  "epic",
-  "exportfeedback",
-  "feedback",
-  "filtergenre",
-  "gog",
-  "gratis",
-  "help",
-  "language",
-  "leaderboard",
-  "listgenres",
-  "mystats",
-  "notification_status",
-  "ping",
-  "privacy",
-  "reload_config",
-  "remove_my_data",
-  "removegame",
-  "setdiscount",
-  "setregion",
-  "setscan",
-  "settheme",
-  "status",
-  "steam",
-  "subscribe",
-  "test_scheduler",
-  "unsubscribe",
-  "viewfeedback",
-  "webhook_add",
-  "webhook_list",
-  "webhook_remove",
-  "webhook_test",
-  "wishlist"
+  {
+   "name": "about",
+   "description": "Informasi tentang NekoDiscount Bot",
+   "parameters": []
+  },
+  {
+   "name": "addgame",
+   "description": "Tambahkan game ke wishlist",
+   "parameters": [
+    {
+     "name": "game_name",
+     "required": true,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "cek",
+   "description": "Tampilkan semua promo game terbaru dari berbagai platform gaming",
+   "parameters": [
+    {
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    }
+   ]
+  },
+  {
+   "name": "channel_subscribe",
+   "description": "Berlangganan update promo game harian untuk channel",
+   "parameters": [
+    {
+     "name": "region",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "language",
+     "required": false,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "channel_unsubscribe",
+   "description": "Berhenti berlangganan update promo game harian di channel ini",
+   "parameters": []
+  },
+  {
+   "name": "clearwishlist",
+   "description": "Hapus semua game dari wishlist kamu",
+   "parameters": []
+  },
+  {
+   "name": "diskon",
+   "description": "Menampilkan game dengan diskon ≥ 50%",
+   "parameters": [
+    {
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "name": "min_percent",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "name": "store",
+     "required": false,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "epic",
+   "description": "Menampilkan game yang sedang diskon di Epic Games Store",
+   "parameters": [
+    {
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    }
+   ]
+  },
+  {
+   "name": "exportfeedback",
+   "description": "Ekspor feedback yang tersimpan dalam cache ke file CSV (Admin Only)",
+   "parameters": []
+  },
+  {
+   "name": "feedback",
+   "description": "Kirim feedback atau laporan bug",
+   "parameters": [
+    {
+     "name": "message",
+     "required": true,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "filtergenre",
+   "description": "Cari game berdasarkan genre tertentu",
+   "parameters": [
+    {
+     "name": "genre",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    }
+   ]
+  },
+  {
+   "name": "gog",
+   "description": "Menampilkan game yang sedang diskon di GOG",
+   "parameters": [
+    {
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    }
+   ]
+  },
+  {
+   "name": "gratis",
+   "description": "Temukan game yang sedang 100% gratis untuk diambil secara permanen",
+   "parameters": [
+    {
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    }
+   ]
+  },
+  {
+   "name": "help",
+   "description": "Menampilkan daftar perintah dan panduan penggunaan bot",
+   "parameters": [
+    {
+     "name": "command",
+     "required": false,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "language",
+   "description": "Atur bahasa pilihan kamu (id/en)",
+   "parameters": [
+    {
+     "name": "bahasa",
+     "required": true,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "leaderboard",
+   "description": "Lihat papan peringkat pemburu promo",
+   "parameters": []
+  },
+  {
+   "name": "listgenres",
+   "description": "Menampilkan daftar genre yang tersedia untuk filter",
+   "parameters": []
+  },
+  {
+   "name": "mystats",
+   "description": "Lihat statistik kamu sebagai pemburu promo",
+   "parameters": []
+  },
+  {
+   "name": "notification_status",
+   "description": "Cek status langganan notifikasi kamu",
+   "parameters": []
+  },
+  {
+   "name": "ping",
+   "description": "Cek latensi bot",
+   "parameters": []
+  },
+  {
+   "name": "privacy",
+   "description": "Tampilkan ringkasan kebijakan privasi bot",
+   "parameters": []
+  },
+  {
+   "name": "reload_config",
+   "description": "Muat ulang konfigurasi dari config.json (hanya admin)",
+   "parameters": []
+  },
+  {
+   "name": "remove_my_data",
+   "description": "Hapus semua data pribadi Anda dari bot",
+   "parameters": []
+  },
+  {
+   "name": "removegame",
+   "description": "Hapus game dari wishlist",
+   "parameters": [
+    {
+     "name": "game_name",
+     "required": true,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "setdiscount",
+   "description": "Atur persentase minimum diskon untuk promo",
+   "parameters": [
+    {
+     "name": "persen",
+     "required": true,
+     "type": "integer"
+    }
+   ]
+  },
+  {
+   "name": "setregion",
+   "description": "Atur region mata uang untuk harga game (us/id/jp)",
+   "parameters": [
+    {
+     "name": "kode_region",
+     "required": true,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "setscan",
+   "description": "Atur jumlah hasil scan per toko (maksimal 100)",
+   "parameters": [
+    {
+     "name": "limit",
+     "required": true,
+     "type": "integer"
+    }
+   ]
+  },
+  {
+   "name": "settheme",
+   "description": "Ubah tema UI bot (hanya admin)",
+   "parameters": [
+    {
+     "name": "tema",
+     "required": true,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "status",
+   "description": "Menampilkan status kesehatan bot dan metrik sistem",
+   "parameters": [
+    {
+     "name": "detail",
+     "required": false,
+     "type": "boolean"
+    }
+   ]
+  },
+  {
+   "name": "steam",
+   "description": "Menampilkan game yang sedang diskon di Steam",
+   "parameters": [
+    {
+     "name": "limit",
+     "required": false,
+     "type": "integer"
+    }
+   ]
+  },
+  {
+   "name": "subscribe",
+   "description": "Berlangganan notifikasi game deals",
+   "parameters": [
+    {
+     "name": "type",
+     "required": false,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "test_scheduler",
+   "description": "Test pengiriman promo otomatis tanpa menunggu jadwal",
+   "parameters": []
+  },
+  {
+   "name": "unsubscribe",
+   "description": "Berhenti berlangganan notifikasi game deals",
+   "parameters": [
+    {
+     "name": "type",
+     "required": false,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "viewfeedback",
+   "description": "Lihat semua feedback yang telah dikirim (Admin Only)",
+   "parameters": []
+  },
+  {
+   "name": "webhook_add",
+   "description": "Tambahkan webhook Discord untuk notifikasi promo besar",
+   "parameters": [
+    {
+     "name": "nama",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "url",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "threshold",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "name": "language",
+     "required": false,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "webhook_list",
+   "description": "Lihat semua webhook yang terdaftar",
+   "parameters": []
+  },
+  {
+   "name": "webhook_remove",
+   "description": "Hapus webhook Discord",
+   "parameters": [
+    {
+     "name": "nama",
+     "required": true,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "webhook_test",
+   "description": "Kirim notifikasi test ke webhook",
+   "parameters": [
+    {
+     "name": "nama",
+     "required": true,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "wishlist",
+   "description": "Lihat daftar game di wishlist kamu",
+   "parameters": []
+  }
  ]
 }

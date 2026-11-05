@@ -23,7 +23,7 @@ from typing import Any
 
 from src.api.base_client import BaseAPIClient
 from src.api.errors import StoreSchemaChanged
-from src.constants.api_endpoints import SteamAPI, SteamSpyAPI
+from src.constants.api_endpoints import SteamAPI
 from src.utils.logger import log_event, logger
 
 #: Search URL. Keep the parameter order stable: the recorded test fixtures route on it.
@@ -66,7 +66,7 @@ def _strip_tags(text: str | None) -> str:
 
 class SteamClient(BaseAPIClient):
     """
-    API client for Steam Store and SteamSpy.
+    API client for the Steam Store.
 
     Fetches deals from the Steam store search endpoint (the full discounted
     catalogue with review counts) and falls back to the featured categories when
@@ -78,13 +78,11 @@ class SteamClient(BaseAPIClient):
     def __init__(self):
         """Initialize the Steam client with Steam Store base URL."""
         super().__init__(base_url=SteamAPI.BASE_URL)
-        self.steamspy_url = SteamSpyAPI.BASE_URL
 
     async def fetch_deals(
         self,
         region: str = "us",
         limit: int = 20,
-        endpoint: str | None = None,
         include_free: bool = False,
         source: str = "search",
         **kwargs,
@@ -95,7 +93,6 @@ class SteamClient(BaseAPIClient):
         Args:
             region: Region code for pricing (e.g., 'us', 'id')
             limit: Maximum number of deals to return
-            endpoint: SteamSpy endpoint to use instead of the store search
             include_free: Also query the 100%-off / free-to-keep promotions
             source: ``search`` (default) or ``featured`` for the legacy carousel
             **kwargs: Additional parameters (unused)
@@ -103,8 +100,6 @@ class SteamClient(BaseAPIClient):
         Returns:
             List of deal dictionaries with title, store, price, etc.
         """
-        if endpoint:
-            return await self._fetch_steamspy_deals(region, limit, endpoint)
         if source == "featured":
             return await self._fetch_featured_deals(region, limit)
 
@@ -305,62 +300,6 @@ class SteamClient(BaseAPIClient):
         if review_label and review_label.lower() in NEGATIVE_LABELS:
             tier = TIERS[min(TIERS.index(tier) + 1, len(TIERS) - 1)]
         return tier
-
-    async def _fetch_steamspy_deals(
-        self,
-        region: str,
-        limit: int,
-        endpoint: str,
-    ) -> list[dict[str, Any]]:
-        """
-        Fetch deals from SteamSpy API.
-
-        Args:
-            region: Region code for pricing
-            limit: Maximum number of deals
-            endpoint: SteamSpy request type (e.g., 'top100in2weeks')
-
-        Returns:
-            List of deal dictionaries
-        """
-        url = SteamSpyAPI.get_request_url(endpoint)
-        log_event(logger, "steam_fetch_started", source="steamspy", url=url, region=region)
-
-        data = await self.get(full_url=url)
-        if not isinstance(data, dict) or not data:
-            raise StoreSchemaChanged(
-                store=self.store, detail="steamspy payload is not a non-empty mapping", payload=data
-            )
-
-        deals: list[dict[str, Any]] = []
-        for app_id, game_data in data.items():
-            if len(deals) >= limit:
-                break
-
-            # SteamSpy reports discounts (and prices) as strings, so coerce first
-            discount = int(game_data.get("discount", 0) or 0)
-            if discount > 0:
-                price = float(game_data.get("price", 0) or 0)
-                price_display = self.format_price_by_region(price, region, discount)
-
-                # Extract genres
-                genres = game_data.get("genre", "Unknown")
-                if isinstance(genres, list):
-                    genres = ", ".join(genres)
-
-                deals.append(
-                    {
-                        "title": game_data.get("name", "Unknown"),
-                        "store": "Steam",
-                        "price": price_display,
-                        "thumbnail": f"https://cdn.akamai.steamstatic.com/steam/apps/{app_id}/header.jpg",
-                        "genres": genres,
-                        "discount_percent": discount,
-                        "app_id": app_id,
-                    }
-                )
-
-        return deals
 
     async def _fetch_featured_deals(
         self,

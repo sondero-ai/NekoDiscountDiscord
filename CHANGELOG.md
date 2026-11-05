@@ -25,6 +25,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `is_free=True`, `discount_percent=100`, `price="Gratis!"`. `is_free_deal` now recognises a
   zero price in the local currency (`Rp 0`, `Rp0`, `IDR 0`), not just `$0`.
 
+### Removed
+- **SteamSpy transport.** Unused `SteamClient._fetch_steamspy_deals`, the `endpoint=` parameter on
+  `fetch_deals` / `fetch_steam_deals`, `steam_endpoint` in the pipeline, the `SteamSpyAPI` dataclass
+  and its export, two SteamSpy tests and the `steam_top100_us.json` fixture are gone. Store search
+  is the only Steam source now.
+- **Stale command baseline format.** `tools/baseline_commands.json` stored bare command names while
+  `tools/dump_commands.py` emits full objects, so the documented `diff` gate failed on `main`. The
+  baseline now holds the full objects (39 commands; descriptions and parameters included).
+
 ### Added
 - `tests/fixtures/steam_search_*.json` — recorded search payloads for `id`/`us`
   (`Discount_DESC`, `Reviews_DESC`, `maxprice=free`) plus `steam_free_*` and

@@ -218,12 +218,6 @@ STEAM_FEATURED_PAYLOAD = {
     "new_releases": {"items": []},
 }
 
-STEAMSPY_PAYLOAD = {
-    "730": {"name": "Counter-Strike 2", "discount": 30, "price": 10.5, "genre": ["Action", "FPS"]},
-    "440": {"name": "Team Fortress 2", "discount": 0, "price": 0, "genre": "Action"},
-    "570": {"name": "Dota 2", "discount": 100, "price": 0, "genre": "MOBA"},
-}
-
 
 def _steam_search_row(
     app_id: str,
@@ -424,24 +418,6 @@ class TestSteamClient:
 
         with pytest.raises(StoreSchemaChanged):
             await client.fetch_deals()
-
-    async def test_steamspy_endpoint_parsing(self, monkeypatch):
-        client = SteamClient()
-        session = patch_session(monkeypatch, [FakeHTTPResponse(200, STEAMSPY_PAYLOAD)])
-
-        deals = await client.fetch_deals(region="us", limit=10, endpoint="top100in2weeks")
-
-        assert [deal["title"] for deal in deals] == ["Counter-Strike 2", "Dota 2"]
-        assert deals[0]["genres"] == "Action, FPS"
-        assert deals[0]["app_id"] == "730"
-        assert "steamspy" in session.calls[0]["url"]
-        assert deals[1]["price"] == "Free" or "100" in deals[1]["price"]
-
-    async def test_steamspy_endpoint_respects_limit(self, monkeypatch):
-        client = SteamClient()
-        patch_session(monkeypatch, [FakeHTTPResponse(200, STEAMSPY_PAYLOAD)])
-
-        assert len(await client.fetch_deals(limit=1, endpoint="top100in2weeks")) == 1
 
     async def test_get_app_details_success(self, monkeypatch):
         client = SteamClient()
