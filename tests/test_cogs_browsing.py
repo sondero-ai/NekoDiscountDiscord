@@ -75,6 +75,54 @@ class TestDealCog:
         view = interaction.followup.messages[-1]["kwargs"]["view"]
         assert view.total_pages == 2  # summary page + one detail page
 
+    async def test_cek_passes_the_tier_choice_to_the_pipeline(self, monkeypatch):
+        interaction = FakeInteraction()
+        cog = deal_cog_module.DealCog(FakeBot())
+        recorder = []
+        patch_fetch(monkeypatch, deal_cog_module, sample_deals(6), recorder)
+
+        async def fake_atl(deal):
+            return False
+
+        async def fake_price_point(deal, region):
+            return True
+
+        monkeypatch.setattr(deal_cog_module, "add_price_point", fake_price_point)
+        monkeypatch.setattr(deal_cog_module, "is_all_time_low", fake_atl)
+
+        choice = deal_cog_module.app_commands.Choice(name="S — review terbanyak", value="S")
+        await call_command(deal_cog_module.DealCog.cek, cog, interaction, limit=5, tier=choice)
+
+        assert recorder[0]["kwargs"]["tier_filter"] == "S"
+        # A filtered result must not be served to an unfiltered request.
+        assert recorder[0]["kwargs"]["cache_key"].endswith(":tierS")
+
+        summary = interaction.followup.messages[-1]["kwargs"]["view"].embeds[0]
+        assert "**S**" in summary.fields[0].value
+
+    async def test_cek_without_a_tier_filters_nothing(self, monkeypatch):
+        interaction = FakeInteraction()
+        cog = deal_cog_module.DealCog(FakeBot())
+        recorder = []
+        patch_fetch(monkeypatch, deal_cog_module, sample_deals(3), recorder)
+
+        async def fake_atl(deal):
+            return False
+
+        async def fake_price_point(deal, region):
+            return True
+
+        monkeypatch.setattr(deal_cog_module, "add_price_point", fake_price_point)
+        monkeypatch.setattr(deal_cog_module, "is_all_time_low", fake_atl)
+
+        await call_command(deal_cog_module.DealCog.cek, cog, interaction, limit=5)
+
+        assert recorder[0]["kwargs"]["tier_filter"] == "all"
+        assert recorder[0]["kwargs"]["cache_key"].endswith(":tierall")
+
+        embeds = interaction.followup.messages[-1]["kwargs"]["view"].embeds
+        assert "Tier" not in embeds[0].fields[0].value
+
 
 class TestStoreCog:
     @pytest.mark.parametrize("store", ["steam", "epic", "gog"])

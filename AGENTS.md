@@ -102,15 +102,15 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
   output changed.
 - `tools/dump_commands.py` prints the command tree without connecting to Discord; compare
   against `tools/baseline_commands.json` with `diff` (39 commands; the baseline holds the full
-  objects, so a changed description or parameter fails it, not just a renamed command).
+  objects — description, parameters and choice lists — so a renamed or dropped option fails it).
 
 `tests/conftest.py` sets `NEKO_DATA_DIR` to a per-test temp dir, so tests never touch
 `data/`. Test files are named after the module they cover (`test_cogs_<cog>.py`).
 
 ## Never do
 
-- Rename or re-describe a slash command, or change its parameters, without regenerating the
-  baseline.
+- Rename or re-describe a slash command, or change its parameters or choice list, without
+  regenerating the baseline.
 - Move an analysis-only dependency (`pandas`, `openpyxl`) into the runtime dependencies —
   they belong to the `dev` extra; the cache is SQLite via the standard library.
 - Hand-edit live state in `data/` (a stale 65-byte `config.json` once made the bot boot with

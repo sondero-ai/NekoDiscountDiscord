@@ -37,12 +37,28 @@ class DealCog(commands.Cog):
         self.bot = bot
 
     @app_commands.command(name="cek", description="Tampilkan semua promo game terbaru dari berbagai platform gaming")
-    @app_commands.describe(limit="Jumlah hasil yang ingin ditampilkan (default: 20, maks. 50)")
-    async def cek(self, interaction: discord.Interaction, limit: int | None = None) -> None:
+    @app_commands.describe(
+        limit="Jumlah hasil yang ingin ditampilkan (default: 20, maks. 50)",
+        tier="Hanya tampilkan game pada kualitas tier ini ke atas (default: all)",
+    )
+    @app_commands.choices(
+        tier=[
+            app_commands.Choice(name="all — semua tier (default)", value="all"),
+            app_commands.Choice(name="S — review terbanyak", value="S"),
+            app_commands.Choice(name="A — populer", value="A"),
+            app_commands.Choice(name="B — cukup dikenal", value="B"),
+        ]
+    )
+    async def cek(
+        self,
+        interaction: discord.Interaction,
+        limit: int | None = None,
+        tier: app_commands.Choice[str] | None = None,
+    ) -> None:
         try:
             # Get user's preferred region from config
             user_id = str(interaction.user.id)
-            region = config_manager.get_user_preference(user_id, "region", "us")
+            region = config_manager.get_user_preference(user_id, "region", "us") or "us"
             lang = language_manager.get_user_language(user_id)
 
             # Get scan limit from config
@@ -68,7 +84,8 @@ class DealCog(commands.Cog):
             # First check if in cache (the minimum discount is part of the key so a
             # /setdiscount change is not served from a stale cache entry)
             min_discount = config_manager.get_min_discount()
-            cache_key = f"all_deals:{region}:min{min_discount}"
+            tier_value = tier.value if tier else "all"
+            cache_key = f"all_deals:{region}:min{min_discount}:tier{tier_value}"
 
             # Create task for fetching
             fetch_task = asyncio.create_task(
@@ -77,6 +94,7 @@ class DealCog(commands.Cog):
                     limit=scan_limit,
                     cache_key=cache_key,
                     discount_filter=min_discount,
+                    tier_filter=tier_value,
                 )
             )
 
@@ -165,13 +183,17 @@ class DealCog(commands.Cog):
             )
 
             # Add statistics
+            statistics_lines = (
+                f"• {EMOJIS['FREE']} {get_message('field.free_games_count', lang, count=len(free_games))}\n"
+                + f"• {EMOJIS['DISCOUNT']} {get_message('field.discounted_games_count', lang, count=len(discounted_games))}\n"
+                + f"• 🌍 {get_message('field.region', lang)}: **{region.upper()}**"
+            )
+            if tier_value != "all":
+                statistics_lines += f"\n• ⭐ {get_message('field.tier', lang)}: **{tier_value}**"
+
             summary_embed.add_field(
                 name=f"{EMOJIS['STATS']} {get_message('field.statistics', lang)}",
-                value=(
-                    f"• {EMOJIS['FREE']} {get_message('field.free_games_count', lang, count=len(free_games))}\n"
-                    + f"• {EMOJIS['DISCOUNT']} {get_message('field.discounted_games_count', lang, count=len(discounted_games))}\n"
-                    + f"• 🌍 {get_message('field.region', lang)}: **{region.upper()}**"
-                ),
+                value=statistics_lines,
                 inline=False,
             )
 

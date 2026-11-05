@@ -32,6 +32,12 @@ Per-user state lives next to it in `data/user_settings.json` (region and languag
 it wins over the file and `/setdiscount` then only affects the in-memory value until a
 restart. Leave it unset unless you want that pinning.
 
+`/cek` also takes an optional `tier` choice (`all` default, `S`, `A`, `B`) and `/setdiscount`
+plus the tier are both part of its cache key (`all_deals:{region}:min{N}:tier{X}`), so changing
+either misses the cache instead of serving a stale listing. The two filters compose: `MIN_DISCOUNT`
+cuts first, then the tier narrows further — `tier=S` cannot resurrect a row under the discount
+threshold. Rows from stores without review data (Epic, live giveaways) always pass the tier filter.
+
 `ADMIN_IDS` gates every command that mutates process-global state: `/webhook_*`,
 `/setdiscount`, `/setscan`, `/settheme`, `/reload_config`. When the list is empty the
 check falls back to the caller's guild permissions, and it fails closed in DMs.

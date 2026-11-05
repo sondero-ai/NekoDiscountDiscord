@@ -25,7 +25,7 @@ src/locales/             en / id message catalogues
 /discount  ->  src/cogs/discount.py (Cog)
            ->  src/services/deal_pipeline.py      fan-in from all stores
            ->  src/api/{steam,epic,gog}_client.py per-store HTTP + parsing
-           ->  src/services/deal_filters.py       free/genre/search/discount predicates
+           ->  src/services/deal_filters.py       free/genre/search/discount/tier predicates
            ->  src/services/cache.py              cache hit avoids re-scan
            ->  src/ui/pagination.py               embed rendering
 ```

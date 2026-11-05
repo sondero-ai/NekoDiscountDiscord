@@ -25,6 +25,29 @@
      "name": "limit",
      "required": false,
      "type": "integer"
+    },
+    {
+     "name": "tier",
+     "required": false,
+     "type": "string",
+     "choices": [
+      {
+       "name": "all — semua tier (default)",
+       "value": "all"
+      },
+      {
+       "name": "S — review terbanyak",
+       "value": "S"
+      },
+      {
+       "name": "A — populer",
+       "value": "A"
+      },
+      {
+       "name": "B — cukup dikenal",
+       "value": "B"
+      }
+     ]
     }
    ]
   },
@@ -286,7 +309,25 @@
     {
      "name": "type",
      "required": false,
-     "type": "string"
+     "type": "string",
+     "choices": [
+      {
+       "name": "Game Gratis Baru",
+       "value": "free"
+      },
+      {
+       "name": "Diskon Game Wishlist",
+       "value": "wishlist"
+      },
+      {
+       "name": "Harga Terendah Sepanjang Masa",
+       "value": "all_time_low"
+      },
+      {
+       "name": "Semua Notifikasi",
+       "value": "all"
+      }
+     ]
     }
    ]
   },
@@ -302,7 +343,25 @@
     {
      "name": "type",
      "required": false,
-     "type": "string"
+     "type": "string",
+     "choices": [
+      {
+       "name": "Game Gratis Baru",
+       "value": "free"
+      },
+      {
+       "name": "Diskon Game Wishlist",
+       "value": "wishlist"
+      },
+      {
+       "name": "Harga Terendah Sepanjang Masa",
+       "value": "all_time_low"
+      },
+      {
+       "name": "Semua Notifikasi",
+       "value": "all"
+      }
+     ]
     }
    ]
   },

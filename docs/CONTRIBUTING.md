@@ -57,8 +57,8 @@ Two suites act as gates, do not weaken them:
   Review the diff before committing: a change here means user-visible output changed.
 
 - `tools/dump_commands.py` prints the slash command tree without connecting to Discord;
-  comparing it against `tools/baseline_commands.json` (39 commands, same order) catches
-  accidental renames.
+  comparing it against `tools/baseline_commands.json` (39 commands, same order, including each
+  parameter's choice list) catches accidental renames and dropped options.
 
 `tests/conftest.py` points `NEKO_DATA_DIR` at a per-test `tmp_path`, so tests never touch
 `data/`. Test names follow `test_cogs_<cog>.py` so a module rename shows up in the diff.

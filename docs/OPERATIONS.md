@@ -153,7 +153,7 @@ and closes inside two ticks (30 minutes) can be missed. The daily push remains t
 | `deals_store_capped` | Steam rows dropped to `STEAM_MAX_ROWS` in a multi-store result |
 | `<store>_fetch_failed` | that store raised `StoreError`; the other stores still returned data |
 | `deals_by_store` | per-store counts after enrichment |
-| `deal_filter_applied` | `search_term` / `genre` / `min_discount` filter, matched vs total |
+| `deal_filter_applied` | `search_term` / `genre` / `min_discount` / `tier` filter, matched vs total |
 | `cache_hit` / `cache_miss` / `cache_stored` | cache decisions, with key and deal count |
 | `cache_recovered` | the sqlite file was corrupt, quarantined and rebuilt |
 | `cache_cleared` | cache emptied (e.g. after a region change) |

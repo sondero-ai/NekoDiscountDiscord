@@ -20,7 +20,9 @@ from src.services.cache import deal_cache
 from src.services.deal_filters import (
     apply_genre_filter,
     apply_quality_filter,
+    apply_tier_filter,
     get_discount_percentage,
+    is_tier_filter,
     sort_by_tier_then_discount,
 )
 from src.utils.logger import log_event, logger
@@ -89,6 +91,7 @@ async def fetch_deals(
     cache_key=None,
     search_term=None,
     discount_filter=None,
+    tier_filter=None,
     failures: list[dict] | None = None,
 ):
     """
@@ -103,6 +106,8 @@ async def fetch_deals(
         cache_key: Key for caching results
         search_term: Search term to filter deals
         discount_filter: Minimum discount percentage
+        tier_filter: Keep only rows at or above this tier (``S``, ``A``, ``B``); rows without
+            review data are never dropped
         failures: Optional list that receives one entry per store that failed
 
     Returns:
@@ -208,6 +213,20 @@ async def fetch_deals(
                 "deal_filter_applied",
                 filter="min_discount",
                 value=discount_filter,
+                matched=len(filtered_deals),
+                total=len(all_deals),
+            )
+            all_deals = filtered_deals
+
+        # Apply the requested quality tier ("S" keeps S only, "A" keeps S+A, ...). Rows the
+        # stores publish no review count for (Epic, live giveaways) stay in the listing.
+        if is_tier_filter(tier_filter):
+            filtered_deals = apply_tier_filter(all_deals, tier_filter)
+            log_event(
+                logger,
+                "deal_filter_applied",
+                filter="tier",
+                value=str(tier_filter).upper(),
                 matched=len(filtered_deals),
                 total=len(all_deals),
             )

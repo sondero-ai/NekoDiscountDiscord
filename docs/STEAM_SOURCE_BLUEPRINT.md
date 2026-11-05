@@ -415,8 +415,22 @@ plus the automatic retry.
 **Changes:** `/cek` gains an optional `tier` choice (`S`, `A`, `B`, `all`, default `all`) filtering
 `tier_rank <= N`; `MIN_DISCOUNT` interaction documented in `docs/CONFIGURATION.md`. No new command.
 
+**Status:** done (2026-11-05). `/cek` carries an optional `tier` choice — `all` (default), `S`, `A`,
+`B` — which maps to `tier_filter` in `deal_pipeline.fetch_deals` and `apply_tier_filter` in
+`src/services/deal_filters.py` (keep `TIER_RANK <= ceiling`). Rows without review data (Epic, live
+giveaways) are **never** dropped by the filter — the same rule `apply_quality_filter` already
+followed — so `tier=S` shows the S-tier Steam/GOG rows plus the unranked stores rather than hiding
+a giveaway. The choice lands in the cache key (`all_deals:{region}:min{N}:tier{X}`), so a filtered
+listing is never served to an unfiltered request; the summary embed prints the active tier and
+nothing when `all`. Command tree: 39 commands, no rename/removal, one added optional parameter —
+`tools/dump_commands.py` now also records `choices` (which is how the pre-existing
+`subscribe`/`unsubscribe` choices entered the baseline in the same commit). `make check` 778
+passed; gate re-run showed `identical`. Interaction with `MIN_DISCOUNT`: both filters apply, the
+discount cut first, so `tier=S` cannot resurrect a row below the threshold. Documented in
+`docs/CONFIGURATION.md`.
+
 **Acceptance:** command-tree dump shows one added optional parameter on `/cek` and no renamed or
-removed command; the 39-command baseline is updated deliberately in the same commit.
+removed command; the 39-command baseline is updated deliberately in the same commit. Met.
 
 **Effort:** 2 h.
 
@@ -513,6 +527,8 @@ tier/discount sort, Steam 18, Epic 2.
 | 8 | P1-3 tripwires | done — new log events documented, healthcheck green on the search path |
 | 9 | P1-4 SteamSpy removal | done — no `steamspy` references, 684 tests green, command tree identical |
 | 10 | P2-1 free-to-keep watcher | done — `neko-free-giveaway.timer` every 30 min, 1 live post confirmed in #promoneko |
+| 11 | P2-2 tier filter in `/cek` | done — optional `tier` choice, 39 commands unchanged apart from the added parameter |
+| 12 | P2-3 GOG tiers + two catalog slices | done — GOG tiers on its own scale, GOG deals per region 14 → 36 |
 
 After every gate: `make check` → `sudo systemctl restart neko-discount` → `journalctl -u
 neko-discount -n 50` → smoke `/status`, `/cek`, `/gratis` → confirm a scan line in the journal.

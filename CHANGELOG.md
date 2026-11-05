@@ -56,6 +56,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   baseline now holds the full objects (39 commands; descriptions and parameters included).
 
 ### Added
+- **`/cek` can be narrowed to a quality tier.** The command gained an optional `tier` choice —
+  `all` (default), `S`, `A`, `B` — which keeps rows at or above that tier
+  (`apply_tier_filter`). Rows from stores that publish no review count (Epic, live giveaways) are
+  never dropped, so a giveaway cannot be hidden by asking for tier `S`. The choice is part of the
+  cache key (`all_deals:{region}:min{N}:tier{X}`) and the summary embed shows the active tier.
+  `tools/dump_commands.py` now records each parameter's `choices`, so the 39-command baseline
+  catches a dropped option as well as a rename.
 - `tools/free_giveaway_watch.py` — polls Steam's `specials=1&maxprice=free` search for `id` and
   `us`, dedupes by app id in `data/free_giveaway_state.json` (atomic write, 120-day prune) and
   announces each 100%-off promotion once. Dry run by default (prints, writes nothing); `--live`

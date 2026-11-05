@@ -71,13 +71,17 @@ def dump() -> dict:
         for cmd in bot.tree.get_commands():
             params = []
             for p in getattr(cmd, "parameters", []):
-                params.append(
-                    {
-                        "name": p.name,
-                        "required": p.required,
-                        "type": str(getattr(p.type, "name", p.type)),
-                    }
-                )
+                param = {
+                    "name": p.name,
+                    "required": p.required,
+                    "type": str(getattr(p.type, "name", p.type)),
+                }
+                # Choices are part of the user-visible surface: record them so a renamed or
+                # dropped option shows up in the diff.
+                choices = getattr(p, "choices", None)
+                if choices:
+                    param["choices"] = [{"name": c.name, "value": str(c.value)} for c in choices]
+                params.append(param)
             commands_list.append({"name": cmd.name, "description": cmd.description, "parameters": params})
     finally:
         cancel_pending_tasks(loop)

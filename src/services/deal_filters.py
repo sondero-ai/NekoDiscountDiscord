@@ -3,6 +3,7 @@
 import re
 from typing import Any
 
+from src.models.tiers import TIERS
 from src.utils.logger import logger
 
 #: A price string that means "nothing to pay" in any of the currencies we quote.
@@ -199,6 +200,37 @@ def apply_quality_filter(
     if dropped:
         logger.info(f"🔍 Quality filter dropped {dropped}/{len(deals)} Steam rows below {min_reviews} reviews")
     return kept
+
+
+def _normalized_tier(value: Any) -> str:
+    """Upper-case a tier name and drop surrounding space, so ``" s "`` is ``"S"``."""
+    return str(value or "").strip().upper()
+
+
+def is_tier_filter(value: Any) -> bool:
+    """True when ``value`` names a tier the filter acts on (``S``, ``A``, ``B``)."""
+    return _normalized_tier(value) in PUSHABLE_TIERS
+
+
+def apply_tier_filter(deals: list[dict[str, Any]], tier: str | None) -> list[dict[str, Any]]:
+    """Keep deals at or above ``tier`` (S best), leaving rows without review data alone.
+
+    Same rule as :func:`apply_quality_filter`: a store that publishes no review count cannot be
+    ranked, so its rows pass untouched rather than disappearing from the listing. ``tier`` other
+    than ``S``/``A``/``B`` (including ``None`` and ``all``) filters nothing.
+    """
+    requested = _normalized_tier(tier)
+    if requested not in PUSHABLE_TIERS:
+        return deals
+
+    ceiling = TIER_RANK[requested]
+    keep: list[dict[str, Any]] = []
+    for deal in deals:
+        tier_value = str(deal.get("tier") or "").upper()
+        rank = TIER_RANK.get(tier_value) if tier_value in TIERS else None
+        if rank is None or rank <= ceiling:
+            keep.append(deal)
+    return keep
 
 
 def sort_by_tier_then_discount(deals: list[dict[str, Any]]) -> list[dict[str, Any]]:

@@ -471,3 +471,106 @@ class TestFetchGogDeals:
 
         assert captured == {"region": "id", "limit": 7}
         assert deals[0]["title"] == "GOG Game"
+
+
+class TestTierFilter:
+    """``/cek tier=`` keeps rows at or above the requested tier."""
+
+    def rows(self):
+        return [
+            {"title": "S game", "store": "Steam", "tier": "S", "discount_percent": 50},
+            {"title": "A game", "store": "GOG", "tier": "A", "discount_percent": 50},
+            {"title": "B game", "store": "GOG", "tier": "B", "discount_percent": 60},
+            {"title": "C game", "store": "Steam", "tier": "C", "discount_percent": 90},
+            {"title": "Epic giveaway", "store": "Epic Games", "discount_percent": 100},
+        ]
+
+    def test_tier_s_keeps_only_s_and_unranked_rows(self):
+        kept = fetch_deals_module.apply_tier_filter(self.rows(), "S")
+
+        assert [row["title"] for row in kept] == ["S game", "Epic giveaway"]
+
+    def test_tier_a_keeps_s_and_a(self):
+        kept = fetch_deals_module.apply_tier_filter(self.rows(), "A")
+
+        assert [row["title"] for row in kept] == ["S game", "A game", "Epic giveaway"]
+
+    def test_tier_b_keeps_everything_but_c(self):
+        kept = fetch_deals_module.apply_tier_filter(self.rows(), "B")
+
+        assert [row["title"] for row in kept] == ["S game", "A game", "B game", "Epic giveaway"]
+
+    @pytest.mark.parametrize("value", [None, "", "all", "ALL", "C", "z"])
+    def test_missing_or_unknown_tier_filters_nothing(self, value):
+        assert len(fetch_deals_module.apply_tier_filter(self.rows(), value)) == 5
+
+    def test_lowercase_choice_is_accepted(self):
+        assert len(fetch_deals_module.apply_tier_filter(self.rows(), "s")) == 2
+
+    async def test_pipeline_applies_the_filter(self, monkeypatch):
+        steam = FakeStore(
+            [
+                {
+                    "title": "S game",
+                    "store": "Steam",
+                    "tier": "S",
+                    "price": "$1",
+                    "discount_percent": 60,
+                    "review_count": 200_000,
+                },
+                {
+                    "title": "C game",
+                    "store": "Steam",
+                    "tier": "C",
+                    "price": "$1",
+                    "discount_percent": 90,
+                    "review_count": 2_000,
+                },
+            ]
+        )
+        monkeypatch.setattr(pipeline_module, "SteamClient", lambda store=steam: store)
+        monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=FakeStore(): store)
+        monkeypatch.setattr(pipeline_module, "GogClient", lambda store=FakeStore(): store)
+
+        deals = await pipeline_module.fetch_deals(limit=10, tier_filter="S")
+
+        assert [deal["title"] for deal in deals] == ["S game"]
+
+    async def test_pipeline_without_a_filter_keeps_every_tier(self, monkeypatch):
+        steam = FakeStore(
+            [
+                {
+                    "title": "S game",
+                    "store": "Steam",
+                    "tier": "S",
+                    "price": "$1",
+                    "discount_percent": 60,
+                    "review_count": 200_000,
+                },
+                {
+                    "title": "B game",
+                    "store": "Steam",
+                    "tier": "B",
+                    "price": "$1",
+                    "discount_percent": 70,
+                    "review_count": 2_000,
+                },
+            ]
+        )
+        monkeypatch.setattr(pipeline_module, "SteamClient", lambda store=steam: store)
+        monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=FakeStore(): store)
+        monkeypatch.setattr(pipeline_module, "GogClient", lambda store=FakeStore(): store)
+
+        deals = await pipeline_module.fetch_deals(limit=10)
+
+        assert len(deals) == 2
+
+
+class TestIsTierFilter:
+    @pytest.mark.parametrize("value", ["S", "a", "b", " B "])
+    def test_accepts_real_tiers(self, value):
+        assert fetch_deals_module.is_tier_filter(value) is True
+
+    @pytest.mark.parametrize("value", [None, "", "all", "C", "z", 0])
+    def test_rejects_the_rest(self, value):
+        assert fetch_deals_module.is_tier_filter(value) is False
