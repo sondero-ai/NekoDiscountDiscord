@@ -601,6 +601,22 @@ class TestDiscordLogHandler:
     def test_setup_logger_returns_logger(self):
         assert logger_module.setup_logger() is logger_module.logger
 
+    def test_the_log_dir_follows_the_environment(self):
+        import os
+
+        assert str(logger_module.LOG_DIR).startswith(os.environ["NEKO_LOG_DIR"])
+
+    def test_the_file_handler_rotates(self):
+        from logging.handlers import RotatingFileHandler
+
+        handlers = [h for h in logger_module.logger.handlers if isinstance(h, RotatingFileHandler)]
+
+        assert len(handlers) == 1
+        handler = handlers[0]
+        assert handler.maxBytes == logger_module.LOG_MAX_BYTES
+        assert handler.backupCount == logger_module.LOG_BACKUP_COUNT
+        assert handler.baseFilename == str(logger_module.LOG_FILE)
+
 
 class TestRateLimiterBehaviour:
     async def test_first_request_is_allowed(self):

@@ -17,6 +17,10 @@ os.environ.setdefault("DISCORD_TOKEN", "test-token")
 # Runtime state resolves through NEKO_DATA_DIR; keep the whole session out of the repo.
 os.environ.setdefault("NEKO_DATA_DIR", tempfile.mkdtemp(prefix="neko-test-data-"))
 
+# Logs too: importing src.utils.logger opens the log file, and without this the test session
+# appends to the live logs/bot.log (and can rotate it away).
+os.environ.setdefault("NEKO_LOG_DIR", tempfile.mkdtemp(prefix="neko-test-logs-"))
+
 # Register pytest-asyncio plugin
 pytest_plugins = ["pytest_asyncio"]
 

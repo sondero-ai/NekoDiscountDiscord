@@ -101,6 +101,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   store search (the measurement behind `docs/STEAM_SOURCE_BLUEPRINT.md`).
 
 ### Fixed
+- **The log rotates, and the tests no longer write into it.** `logs/bot.log` was a plain
+  `FileHandler` that had reached 20 MiB with no rotation and no cap, on a host that bills per GiB
+  written. It is a `RotatingFileHandler` now (5 MiB, five files). The test suite and
+  `tools/update_store_golden.py` also opened the live log — importing `src.utils.logger` writes a
+  start-up line — so `NEKO_LOG_DIR` was added and both point it at a temporary directory.
 - **The price history is actually written, and the all-time-low badge means something.**
   `data/price_history.json` never existed: points were only appended from `/cek` and flushed every
   *tenth* point *per game*, so a game seen once was never persisted, and `is_all_time_low` returned

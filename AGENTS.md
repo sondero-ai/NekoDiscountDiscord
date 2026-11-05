@@ -145,6 +145,9 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
 - Tiers are per store: `src/models/tiers.py` holds both scales (Steam 100k/10k/1k review counts,
   GOG 10k/2k/500 plus a rating floor of 35). GOG carries a tier for ordering and display, but
   `apply_quality_filter` only drops Steam rows — GOG's page sits entirely inside Steam's long tail.
+- Anything that writes at import time must be redirectable, and the test suite must redirect it:
+  `NEKO_DATA_DIR` for state, `NEKO_LOG_DIR` for `logs/bot.log`. Missing the second one made every
+  pytest run append to (and rotate) the live log.
 - The price history has exactly one writer (`deal_pipeline.fetch_deals` -> `record_scan`) and one
   owner of the all-time-low flag (`record_scan`, decided before the current point is appended).
   Commands and notifications read the flag; they never recompute it from the history, which by then

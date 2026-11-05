@@ -5,6 +5,9 @@ Runbook for the bot on the VPS. Everything here assumes:
 - project root `/home/boxd/projects/neko-discount`
 - systemd unit `neko-discount.service`, `User=boxd`, `TZ=Asia/Jakarta`
 - state in `data/` (`NEKO_DATA_DIR`), logs in `logs/bot.log` and the journal
+- `logs/bot.log` rotates at 5 MiB into `bot.log.1` … `bot.log.5` (`RotatingFileHandler`);
+  `NEKO_LOG_DIR` moves the file (the tests and the offline tools point it at a temporary
+  directory so a run never touches the live log)
 
 ## Restart / stop / status
 

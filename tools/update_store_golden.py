@@ -25,6 +25,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 # The pipeline records every scan in the price history. This tool replays recorded payloads, so
 # those fixture prices must never reach the live state file: send the whole run to a scratch dir.
 os.environ.setdefault("NEKO_DATA_DIR", tempfile.mkdtemp(prefix="neko-golden-"))
+os.environ.setdefault("NEKO_LOG_DIR", tempfile.mkdtemp(prefix="neko-golden-logs-"))
 os.environ.setdefault("DISCORD_TOKEN", "golden-tool")
 
 import aiohttp  # noqa: E402

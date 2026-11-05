@@ -1,8 +1,11 @@
 import asyncio
 import logging
+import os
 import sys
 import traceback
 from datetime import datetime
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 import colorlog
 import discord
@@ -10,9 +13,16 @@ import discord
 from src.config.paths import PROJECT_ROOT
 
 # Logs live next to the project, not next to whatever the working directory happens to be.
-LOG_DIR = PROJECT_ROOT / "logs"
+# ``NEKO_LOG_DIR`` redirects them: the tests and the offline tools must not append to the live
+# log (a pytest run used to grow ``logs/bot.log`` by a few lines every time).
+LOG_DIR = Path(os.environ["NEKO_LOG_DIR"]) if os.environ.get("NEKO_LOG_DIR") else PROJECT_ROOT / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 LOG_FILE = LOG_DIR / "bot.log"
+
+#: Rotate at 5 MiB, keeping five previous files. The service runs for months and the log grows
+#: on every scan, so an unbounded file is disk (and, on a metered host, write billing) per day.
+LOG_MAX_BYTES = 5 * 1024 * 1024
+LOG_BACKUP_COUNT = 5
 
 
 class DiscordLogHandler(logging.Handler):
@@ -111,7 +121,12 @@ color_formatter = colorlog.ColoredFormatter(
 )
 
 # Create file handler
-file_handler = logging.FileHandler(LOG_FILE, encoding="utf-8")
+file_handler = RotatingFileHandler(
+    LOG_FILE,
+    maxBytes=LOG_MAX_BYTES,
+    backupCount=LOG_BACKUP_COUNT,
+    encoding="utf-8",
+)
 file_handler.setLevel(logging.INFO)
 
 # Create formatters
