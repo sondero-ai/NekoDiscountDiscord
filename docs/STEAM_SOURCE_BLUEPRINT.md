@@ -476,7 +476,15 @@ the rest are full price. GOG's filter is unreliable, so the client's own `discou
 guard is what keeps them out — not the upstream parameter. Re-check before trusting
 `deals_by_store` GOG counts.
 
-**Sorting does not move GOG's page — paging does (measured 2026-11-05, both regions live):**
+**Follow-up: the page size was raised, the request count stayed at two (measured 2026-11-05).**
+The endpoint caps a page: `limit=100` returns 100 products, `limit=150` answers HTTP 400. On one
+snapshot, page 1 carries 14 discounted products at `limit=50` and 33 at `limit=100` (a strict
+superset), page 2 19 vs 57, with no overlap between page 1 and page 2 either way — so two pages of
+100 give 90 candidates instead of 33, and the sort key is irrelevant (raw check: `popularity` and
+`discount` return the same 100 ids in the same order). `CATALOG_SLICES = (("discount", 1),
+("discount", 2))` with `CATALOG_PAGE_SIZE = 100`: two requests per region, unchanged.
+
+**Original measurement:** 
 `sortBy=popularity` and `sortBy=discount` return different *orders* but the same first 50 products
 and the same 14 discounted ones (`addition by sort: 0`); `price:asc`, `released`, `trending` and
 `rating` return that identical page too. Page 2 adds 22 discounted products, page 3 another 27

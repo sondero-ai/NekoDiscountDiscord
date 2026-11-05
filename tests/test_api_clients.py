@@ -731,7 +731,12 @@ class TestGogTiers:
 
 
 class TestGogSliceMerge:
-    """``fetch_deals`` merges the popularity page and the second catalog page."""
+    """``fetch_deals`` merges two pages of the same catalog sort.
+
+    Sorting does not move GOG's catalogue (``popularity`` and ``discount`` return the same
+    products in the same order), so the slices are pages, and each request asks for the largest
+    page the endpoint accepts.
+    """
 
     @staticmethod
     def product(app_id, discount="-50%"):
@@ -749,7 +754,7 @@ class TestGogSliceMerge:
         calls = []
 
         async def fake_fetch_products(region, limit, sort, page=1):
-            calls.append(f"{sort}:p{page}")
+            calls.append({"slice": f"{sort}:p{page}", "limit": limit})
             rows = pages.get((sort, page), [])
             if isinstance(rows, Exception):
                 raise rows
@@ -758,25 +763,35 @@ class TestGogSliceMerge:
         monkeypatch.setattr(client, "_fetch_products", fake_fetch_products)
         return client, calls
 
-    async def test_merges_both_sorts_and_dedupes(self, monkeypatch):
+    async def test_merges_both_pages_and_dedupes(self, monkeypatch):
         client, calls = self.client(
             monkeypatch,
             {
-                ("popularity", 1): [self.product(1), self.product(2), self.product(3)],
+                ("discount", 1): [self.product(1), self.product(2), self.product(3)],
                 ("discount", 2): [self.product(2), self.product(3), self.product(4)],
             },
         )
 
         deals = await client.fetch_deals(limit=10)
 
-        assert calls == ["popularity:p1", "discount:p2"]
+        assert [call["slice"] for call in calls] == ["discount:p1", "discount:p2"]
         assert [deal["app_id"] for deal in deals] == ["1", "2", "3", "4"]
 
-    async def test_round_robin_keeps_both_sorts_under_a_tight_limit(self, monkeypatch):
+    async def test_every_request_asks_for_the_largest_page(self, monkeypatch):
+        from src.api.gog_client import CATALOG_PAGE_SIZE
+
+        client, calls = self.client(monkeypatch, {("discount", 1): [self.product(1)]})
+
+        await client.fetch_deals(limit=5)
+
+        assert all(call["limit"] == CATALOG_PAGE_SIZE for call in calls)
+        assert CATALOG_PAGE_SIZE == 100
+
+    async def test_round_robin_keeps_both_pages_under_a_tight_limit(self, monkeypatch):
         client, _ = self.client(
             monkeypatch,
             {
-                ("popularity", 1): [self.product(10), self.product(11)],
+                ("discount", 1): [self.product(10), self.product(11)],
                 ("discount", 2): [self.product(20), self.product(21)],
             },
         )
@@ -790,14 +805,14 @@ class TestGogSliceMerge:
 
         deals = await client.fetch_deals(limit=5, sort="popularity")
 
-        assert calls == ["popularity:p1"]
+        assert [call["slice"] for call in calls] == ["popularity:p1"]
         assert [deal["app_id"] for deal in deals] == ["1"]
 
-    async def test_one_broken_sort_still_returns_the_other(self, monkeypatch):
+    async def test_one_broken_page_still_returns_the_other(self, monkeypatch):
         client, _ = self.client(
             monkeypatch,
             {
-                ("popularity", 1): [self.product(1)],
+                ("discount", 1): [self.product(1)],
                 ("discount", 2): StoreSchemaChanged(store="gog", detail="no products"),
             },
         )
@@ -806,11 +821,11 @@ class TestGogSliceMerge:
 
         assert [deal["app_id"] for deal in deals] == ["1"]
 
-    async def test_both_sorts_broken_raises(self, monkeypatch):
+    async def test_both_pages_broken_raises(self, monkeypatch):
         client, _ = self.client(
             monkeypatch,
             {
-                ("popularity", 1): StoreSchemaChanged(store="gog", detail="no products"),
+                ("discount", 1): StoreSchemaChanged(store="gog", detail="no products"),
                 ("discount", 2): StoreSchemaChanged(store="gog", detail="no products"),
             },
         )
@@ -819,6 +834,6 @@ class TestGogSliceMerge:
             await client.fetch_deals(limit=5)
 
     async def test_pages_without_any_discount_return_nothing(self, monkeypatch):
-        client, _ = self.client(monkeypatch, {("popularity", 1): [self.product(1, "0%")], ("discount", 2): []})
+        client, _ = self.client(monkeypatch, {("discount", 1): [self.product(1, "0%")], ("discount", 2): []})
 
         assert await client.fetch_deals(limit=5) == []

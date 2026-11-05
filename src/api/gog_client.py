@@ -20,12 +20,19 @@ from src.constants.api_endpoints import GogAPI
 from src.models.tiers import tier_from_gog_reviews
 from src.utils.logger import log_event, logger
 
-#: Catalog slices merged round-robin. Sorting alone does not move GOG's page: the
-#: ``popularity`` and ``discount`` orders start with the same 50 products, and only 14 of them
-#: carry a discount. Page 2 is where the rest of the discounted catalogue sits (measured
-#: 2026-11-05: page 2 adds 22 discounted products, page 3 another 27), so the second slice is
-#: a page fetch rather than a different sort.
-CATALOG_SLICES: tuple[tuple[str, int], ...] = (("popularity", 1), ("discount", 2))
+#: Page size for a catalog request. The endpoint caps it: ``limit=150`` answers HTTP 400, so this
+#: is the largest page that can be asked for in one request (``limit=100`` returns 100 products).
+CATALOG_PAGE_SIZE = 100
+
+#: Catalog slices merged round-robin, as ``(sort, page)`` pairs.
+#:
+#: Sorting does not move GOG's page: ``popularity`` and ``discount`` return the same products in
+#: the same order (verified at ``limit=100``: 100 of 100 ids identical), so two sorts are one
+#: wasted request. The page is what moves the catalogue, and a bigger page beats a second sort:
+#: measured 2026-11-05 for ``id``/``us`` at this page size, page 1 carries 33 discounted products
+#: and page 2 another 57, against 14 + 22 for the old ``popularity``/``discount`` pair at
+#: ``limit=50``. Two requests either way, 90 discounted products instead of 36.
+CATALOG_SLICES: tuple[tuple[str, int], ...] = (("discount", 1), ("discount", 2))
 
 
 class GogClient(BaseAPIClient):
@@ -43,10 +50,11 @@ class GogClient(BaseAPIClient):
         sort: str | None = None,
         **kwargs: Any,
     ) -> list[dict[str, Any]]:
-        """Fetch discounted GOG games by merging two catalog slices.
+        """Fetch discounted GOG games by merging the catalog slices.
 
         The slices (``CATALOG_SLICES``) are merged round-robin and deduped by product id, so
-        truncating to ``limit`` cannot drop one slice in favour of the other.
+        truncating to ``limit`` cannot drop one slice in favour of the other. ``limit`` is the
+        number of deals returned; how many products are read per request is ``CATALOG_PAGE_SIZE``.
 
         Args:
             region: Price region code (e.g. ``us``, ``id``).
@@ -65,7 +73,7 @@ class GogClient(BaseAPIClient):
         for sort_key, page in slices:
             label = f"{sort_key}:p{page}"
             try:
-                products = await self._fetch_products(region, limit, sort_key, page)
+                products = await self._fetch_products(region, CATALOG_PAGE_SIZE, sort_key, page)
             except StoreSchemaChanged as exc:
                 failures.append(label)
                 log_event(

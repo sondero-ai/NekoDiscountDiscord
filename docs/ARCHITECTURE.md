@@ -195,17 +195,21 @@ with `No Discord token found in .env`.
 | Steam | `store.steampowered.com/search/results/?specials=1` | `cc=<region>`; two sorts (`Discount_DESC`, `Reviews_DESC`) merged, plus `maxprice=free` for giveaways |
 | Steam (fallback) | `store.steampowered.com/api/featuredcategories` | only 10 `specials` items and no review data; used when the search parser yields nothing |
 | Epic | `store-site-backend-static.ak.epicgames.com/freeGamesPromotions` | free + upcoming |
-| GOG | `catalog.gog.com/v1/catalog` | legacy `/games/ajax/filtered` returns HTTP 400; read in two slices (page 1 `sortBy=popularity`, page 2 `sortBy=discount`) merged round-robin |
+| GOG | `catalog.gog.com/v1/catalog` | legacy `/games/ajax/filtered` returns HTTP 400; read as two catalog pages (`limit=100`, the largest the endpoint accepts) merged round-robin |
 
 GOG responses already carry a localized price string and a `-NN%` discount
 field; the client uses those instead of converting USD manually.
 
-The GOG catalog is read in **two slices** merged round-robin and deduped by product id
-(`CATALOG_SLICES` in `src/api/gog_client.py`): page 1 sorted by popularity, page 2 by discount.
-The sort key does not change which products GOG returns first — paging does — so the second slice
-is a page fetch, not a second sort. A slice that stops parsing is logged
-(`gog_catalog_slice_failed`) and the other still answers; only both failing raises
-`StoreSchemaChanged`. `fetch_deals(..., sort=...)` still forces a single slice.
+The GOG catalog is read as **two pages of one sort** merged round-robin and deduped by product id
+(`CATALOG_SLICES` in `src/api/gog_client.py`). The sort key is a decoy: `sortBy=popularity` and
+`sortBy=discount` return the same products in the same order (verified raw, 100 of 100 ids), so a
+second sort is one wasted request — the page is what moves the catalogue, and a bigger page beats a
+second sort. Each request asks for `CATALOG_PAGE_SIZE = 100` products, the largest page the endpoint
+accepts (`limit=150` → HTTP 400); measured on one snapshot: page 1 carries 14 discounted products at
+`limit=50` but 33 at `limit=100`, page 2 another 57, with no overlap — 90 candidates for the same two
+requests. `limit` on `fetch_deals` is how many deals come back, not how many products are read. A
+slice that stops parsing is logged (`gog_catalog_slice_failed`) and the other still answers; only both
+failing raises `StoreSchemaChanged`. `fetch_deals(..., sort=...)` still forces a single slice.
 
 ### Steam quality signal and tier
 

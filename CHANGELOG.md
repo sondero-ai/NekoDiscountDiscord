@@ -124,6 +124,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.1.0] - 2026-11-04
 
 ### Changed
+- **GOG catalog pages are read at the endpoint's maximum page size.** The two slices were
+  `limit=50` pages (`popularity` page 1 + `discount` page 2); the sort key moves nothing — a raw
+  check shows `popularity` and `discount` return the same 100 ids in the same order — while a bigger
+  page does. `CATALOG_PAGE_SIZE = 100` (the endpoint rejects `limit=150` with HTTP 400) and
+  `CATALOG_SLICES = (("discount", 1), ("discount", 2))`: same two requests per region, 90 discounted
+  candidates instead of 33 (page 1: 14 -> 33, page 2: 19 -> 57, no overlap). `limit` on
+  `fetch_deals` still means how many deals come back.
 - **One parser per store**: store parsing now lives only in
   `src/api/{steam,epic,gog}_client.py`. The duplicated implementations in
   `src/services/fetch_deals.py` are gone; orchestration moved to

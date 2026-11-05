@@ -160,7 +160,9 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
 - Message rows are built by `notification_formatter.deal_row` and nothing else: `/cek`, the
   daily push and the notification embeds all call it, so a new surface must not hand-roll a
   second layout. Placeholders (`Tidak ada info`, `Unknown`) are dropped, never printed.
-- GOG's catalog is fetched as two slices (`CATALOG_SLICES`, page 1 popularity + page 2 discount)
+- GOG's catalog is fetched as two pages of one sort at `CATALOG_PAGE_SIZE = 100` (`CATALOG_SLICES`).
+  A second sort moves nothing (`popularity` == `discount`, verified raw); a bigger page does, and
+  `limit=150` is rejected with HTTP 400.
   merged round-robin by product id. Sorting does not move GOG's page; paging does — page 2 holds
   the discounted titles page 1 buries. `_fetch_products(..., page)` appends `&page=N` itself so
   the CRLF URL builder in `src/constants/api_endpoints.py` stays untouched.

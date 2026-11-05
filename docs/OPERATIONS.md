@@ -147,7 +147,7 @@ and closes inside two ticks (30 minutes) can be missed. The daily push remains t
 | `steam_free_specials` | 100%-off rows kept after the self-filter |
 | `steam_fallback_featured` | the search parser produced nothing; the legacy carousel answered instead |
 | `steam_search_sort_failed` | one sort stopped parsing while the other still answered |
-| `gog_catalog_parsed` | one GOG catalog slice parsed: `slice=popularity:p1` / `discount:p2`, `products` vs `deals` |
+| `gog_catalog_parsed` | one GOG catalog page parsed: `slice=discount:p1` / `discount:p2`, `products` vs `deals` (expect ~33 / ~57 discounted per 100-product page) |
 | `gog_catalog_slice_failed` | one GOG slice stopped parsing while the other still answered |
 | `gog_fetch_ok` | merged GOG result: `deals`, `slices`, `failed` |
 | `deals_store_capped` | Steam rows dropped to `STEAM_MAX_ROWS` in a multi-store result |
