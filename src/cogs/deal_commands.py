@@ -11,7 +11,6 @@ from src.locales import get_count_message, get_message
 from src.services.deal_filters import is_free_deal
 from src.services.deal_pipeline import fetch_deals
 from src.services.notification_formatter import deal_row
-from src.services.price_history import add_price_point, is_all_time_low
 from src.ui.pagination import PaginationView
 from src.utils.config_manager import config_manager
 from src.utils.embed_styles import DISCORD_BLURPLE, DIVIDER, EMOJIS
@@ -213,12 +212,10 @@ class DealCog(commands.Cog):
                 await status_msg.edit(content=f"{EMOJIS['ERROR']} {get_message('error.fetch_failed', lang)}")
                 return
 
-            # Save price history for all deals
+            # Price history is recorded by the pipeline (one write per scan), so the deals here
+            # already carry their all-time-low flag.
             for deal in deals:
-                # Add region info to deal for price history tracking
                 deal["region"] = region
-                # Track price history asynchronously without waiting
-                asyncio.create_task(add_price_point(deal, region))
 
             # Ensure all games have required fields
             for deal in deals:
@@ -235,8 +232,8 @@ class DealCog(commands.Cog):
                 if not deal.get("thumbnail"):
                     deal["thumbnail"] = "https://i.imgur.com/placeholder.png"
 
-                # Check if this game is at its all-time low price
-                deal["is_all_time_low"] = await is_all_time_low(deal)
+                # ``is_all_time_low`` is not recomputed here: the pipeline set it while recording
+                # this scan in the price history, before the current price became part of it.
 
             if not deals:
                 logger.info(f"{EMOJIS['WARNING']} Tidak menemukan promo game apapun")

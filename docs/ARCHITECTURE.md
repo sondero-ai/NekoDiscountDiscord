@@ -86,6 +86,25 @@ Every writable file goes through `src/config/paths.py`:
 data_file("config.json")  ->  $NEKO_DATA_DIR/config.json  (default: <project>/data/config.json)
 ```
 
+### Price history and the all-time low
+
+`data/price_history.json` is `{region: {store: {title: [point, ...]}}}`; one point per game per
+day (`{price, date, discount, currency, is_free}`), 50 points per game, 180 days before a game is
+forgotten. **`fetch_deals` is the only writer**: every scan that reached the stores appends its
+points and saves the file once (`price_history_recorded`), off the event loop. `/cek`, the daily
+push and the four-hourly notification check all go through that one path, so history accrues even
+if nobody runs a command.
+
+`record_scan` also decides each deal's `is_all_time_low` — **before** appending the current point,
+so the price being judged is never part of the baseline it is judged against. The rule: the deal
+is an all-time low when a cheaper non-free point already exists; a price that merely repeats a
+previous low, or the first price ever seen for a game, is not. The flag lives on the deal row, and
+the badge (`📉`) and the notification both read it — nothing recomputes it later, because by then
+the current price is in the history.
+
+Numbers are parsed from the price text when the store gives no numeric field, handling both
+`$1,234.56` and the Indonesian convention the Steam/Epic clients print (`Rp164.500`, no decimals).
+
 State files that must outlive a restart, all JSON written atomically (`tmp` + `os.replace`):
 
 | File | Holds | Written by |

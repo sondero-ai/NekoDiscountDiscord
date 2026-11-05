@@ -315,7 +315,9 @@ class TestCheckAllTimeLow:
         sent = []
 
         async def fake_fetch(*args, **kwargs):
-            return [make_deal(title="Hades", price="$5", discount_percent=85)]
+            deal = make_deal(title="Hades", price="$5", discount_percent=85)
+            deal["is_all_time_low"] = True  # the pipeline sets this while recording the scan
+            return [deal]
 
         async def fake_history(title, store, region):
             return [{"price": 10.0}]
@@ -338,11 +340,31 @@ class TestCheckAllTimeLow:
         history_calls = []
 
         async def fake_fetch(*args, **kwargs):
-            return [make_deal(title="Hades", price="$5", discount_percent=85)]
+            deal = make_deal(title="Hades", price="$5", discount_percent=85)
+            deal["is_all_time_low"] = True
+            return [deal]
 
         async def fake_history(*args):
             history_calls.append(args)
             return []
+
+        monkeypatch.setattr(notification_module, "fetch_deals", fake_fetch)
+        monkeypatch.setattr(notification_module, "get_price_history", fake_history)
+
+        await service.check_all_time_low_prices()
+
+        assert history_calls == []
+
+    async def test_deals_without_the_pipeline_flag_are_skipped(self, service, monkeypatch):
+        service.subscribed_users = {"1": {"channel_id": 1000, "region": "us", "types": ["all_time_low"]}}
+        history_calls = []
+
+        async def fake_fetch(*args, **kwargs):
+            return [make_deal(title="Hades", price="$5", discount_percent=85)]
+
+        async def fake_history(*args):
+            history_calls.append(args)
+            return [{"price": 10.0}]
 
         monkeypatch.setattr(notification_module, "fetch_deals", fake_fetch)
         monkeypatch.setattr(notification_module, "get_price_history", fake_history)
@@ -356,7 +378,9 @@ class TestCheckAllTimeLow:
         sent = []
 
         async def fake_fetch(*args, **kwargs):
-            return [make_deal(title="Hades", price="$5", discount_percent=85)]
+            deal = make_deal(title="Hades", price="$5", discount_percent=85)
+            deal["is_all_time_low"] = True
+            return [deal]
 
         async def fake_history(*args):
             return []

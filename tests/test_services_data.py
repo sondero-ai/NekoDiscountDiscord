@@ -1,5 +1,6 @@
 """Unit tests for the JSON/Excel backed data services."""
 
+import datetime
 import importlib
 import json
 
@@ -166,66 +167,102 @@ class TestPriceHistoryManager:
 
         assert manager.load_price_history() is None
 
-    def test_add_price_point_creates_nested_structure(self, tmp_path):
+    def test_record_scan_creates_points_and_saves_once(self, tmp_path, monkeypatch):
+        path = tmp_path / "history.json"
+        monkeypatch.setattr(price_history_module, "PRICE_HISTORY_FILE", str(path))
         manager = price_history_module.PriceHistoryManager()
+        saves = []
+        monkeypatch.setattr(manager, "save_price_history", lambda: saves.append(True))
+        deals = [
+            {"title": "Hades", "store": "Steam", "price": "Diskon 50% - $9.99", "discount_percent": 50},
+            {"title": "Rust", "store": "GOG", "price": "$34.99", "discount_percent": 30},
+        ]
 
-        assert manager.add_price_point("Hades", "steam", "us", {"price": "Diskon 50% - $9.99"}) is True
+        assert manager.record_scan(deals, "us") == 2
 
-        points = manager.get_price_history("Hades", "steam", "us")
-        # The extractor keeps the first numeric run it finds, which is the discount here.
-        assert points[0]["price"] == 50.0
+        points = manager.get_price_history("Hades", "Steam", "us")
+        assert len(points) == 1
+        assert points[0]["price"] == 9.99
         assert points[0]["discount"] == 50
         assert points[0]["currency"] == "USD"
         assert points[0]["is_free"] is False
+        assert len(saves) == 1  # one write per scan, not one per tenth point per game
 
-    def test_add_price_point_saves_every_tenth_entry(self, tmp_path):
+    def test_record_scan_ignores_deals_without_title_or_store(self):
         manager = price_history_module.PriceHistoryManager()
-        saves = []
-        manager.save_price_history = lambda: saves.append(True)
 
-        for _ in range(10):
-            manager.add_price_point("Hades", "steam", "us", {"price": "$5"})
+        assert manager.record_scan([{}, {"title": "x"}, "garbage", None], "us") == 0
 
-        assert len(saves) == 1
+    def test_repeated_scan_on_the_same_day_keeps_one_point(self):
+        manager = price_history_module.PriceHistoryManager()
+        deal = {"title": "Hades", "store": "Steam", "price": "$9.99", "discount_percent": 50}
+
+        assert manager.record_scan([deal], "us") == 1
+        assert manager.record_scan([dict(deal)], "us") == 0  # cache hit / repeat scan
+
+        assert len(manager.get_price_history("Hades", "Steam", "us")) == 1
 
     def test_history_is_capped_at_fifty_entries(self, tmp_path):
+        path = tmp_path / "history.json"
+        manager = price_history_module.PriceHistoryManager(path)
+        baseline = [{"price": 1.0 + index, "date": f"2026-0{1 + index % 9}-01T00:00:00"} for index in range(50)]
+        manager.price_history = {"us": {"steam": {"Hades": baseline}}}
+
+        manager.record_scan([{"title": "Hades", "store": "Steam", "price": "$0.99"}], "us")
+
+        points = manager.get_price_history("Hades", "Steam", "us")
+        assert len(points) == 50
+        assert points[-1]["price"] == 0.99
+
+    def test_all_time_low_needs_an_earlier_price(self):
         manager = price_history_module.PriceHistoryManager()
-        manager.price_history = {"us": {"steam": {"Hades": [{"price": 1.0}] * 50}}}
+        first = {"title": "Hades", "store": "Steam", "price": "$9.99"}
 
-        manager.add_price_point("Hades", "steam", "us", {"price": "$2"})
+        manager.record_scan([first], "us")
 
-        assert len(manager.get_price_history("Hades", "steam", "us")) == 50
+        # The first sighting is not an all-time low: there is nothing to compare against.
+        assert "is_all_time_low" not in first
+        assert manager.is_all_time_low("Hades", "Steam", "us", 9.99) is False
 
-    def test_add_price_point_error_returns_false(self):
+    def test_all_time_low_flags_a_new_low_and_not_a_repeat(self):
         manager = price_history_module.PriceHistoryManager()
-        manager.price_history = {"us": {"steam": {"Hades": []}}}
+        manager.record_scan([{"title": "Hades", "store": "Steam", "price": "$9.99"}], "us")
 
-        assert manager.add_price_point("Hades", "steam", "us", {"price": object()}) is False
+        cheaper = {"title": "Hades", "store": "Steam", "price": "Diskon 50% - $4.99"}
+        manager.record_scan([cheaper], "us")
+        assert cheaper["is_all_time_low"] is True
 
-    def test_get_price_history_missing_returns_empty(self):
+        # Repeating the same low later is not a new all-time low.
+        repeat = {"title": "Hades", "store": "Steam", "price": "$4.99"}
+        manager.record_scan([repeat], "us")
+        assert "is_all_time_low" not in repeat
+
+        dearer = {"title": "Hades", "store": "Steam", "price": "$7.99"}
+        manager.record_scan([dearer], "us")
+        assert "is_all_time_low" not in dearer
+
+    def test_free_games_are_never_an_all_time_low(self):
         manager = price_history_module.PriceHistoryManager()
+        manager.record_scan([{"title": "Hades", "store": "Steam", "price": "$9.99"}], "us")
 
-        assert manager.get_price_history("Nope", "steam", "us") == []
+        free = {"title": "Hades", "store": "Steam", "price": "Gratis!", "is_free": True}
+        manager.record_scan([free], "us")
 
-    def test_get_price_history_error_path(self):
-        manager = price_history_module.PriceHistoryManager()
-        manager.price_history = None
+        # The deal itself is never flagged, and the free point does not become the baseline.
+        assert "is_all_time_low" not in free
+        assert manager.get_price_history("Hades", "Steam", "us")[-1]["is_free"] is True
+        assert manager.is_all_time_low("Hades", "Steam", "us", 8.0) is True
 
-        assert manager.get_price_history("Hades", "steam", "us") == []
-
-    def test_is_all_time_low(self):
-        manager = price_history_module.PriceHistoryManager()
-        manager.price_history = {"us": {"steam": {"Hades": [{"price": 20.0}, {"price": 15.0}]}}}
-
-        assert manager.is_all_time_low("Hades", "steam", "us", 10.0) is True
-        assert manager.is_all_time_low("Hades", "steam", "us", 15.0) is False
-        assert manager.is_all_time_low("Unknown", "steam", "us", 10.0) is True
-
-    def test_is_all_time_low_skips_free_points(self):
+    def test_is_all_time_low_skips_free_points_in_the_baseline(self):
         manager = price_history_module.PriceHistoryManager()
         manager.price_history = {"us": {"steam": {"Hades": [{"price": 0.0, "is_free": True}]}}}
 
-        assert manager.is_all_time_low("Hades", "steam", "us", 5.0) is True
+        assert manager.is_all_time_low("Hades", "steam", "us", 5.0) is False
+
+    def test_is_all_time_low_unknown_game_is_false(self):
+        manager = price_history_module.PriceHistoryManager()
+
+        assert manager.is_all_time_low("Unknown", "steam", "us", 10.0) is False
 
     def test_is_all_time_low_error_path(self):
         manager = price_history_module.PriceHistoryManager()
@@ -236,13 +273,18 @@ class TestPriceHistoryManager:
     @pytest.mark.parametrize(
         "price_text,expected",
         [
-            ("", 0.0),
+            ("", None),
             ("Free", 0.0),
             ("Gratis", 0.0),
             ("0", 0.0),
             ("$19.99", 19.99),
-            ("Rp 299.000", 299.000),
-            ("nope", 0.0),
+            ("Diskon 50% - $9.99", 9.99),
+            ("Rp164.500", 164500.0),
+            ("Rp 299.000", 299000.0),
+            ("Diskon 90% - Rp2.999.000", 2999000.0),
+            ("1,234.56", 1234.56),
+            ("1.234,56", 1234.56),
+            ("nope", None),
         ],
     )
     def test_extract_price_value(self, price_text, expected):
@@ -268,48 +310,63 @@ class TestPriceHistoryManager:
 
         assert manager._is_free(price_text) is expected
 
-    def test_save_price_history_writes_file(self, tmp_path):
+    def test_get_price_history_missing_returns_empty(self):
         manager = price_history_module.PriceHistoryManager()
+
+        assert manager.get_price_history("Nope", "steam", "us") == []
+
+    def test_get_price_history_error_path(self):
+        manager = price_history_module.PriceHistoryManager()
+        manager.price_history = None
+
+        assert manager.get_price_history("Hades", "steam", "us") == []
+
+    def test_prune_forgets_games_unseen_for_half_a_year(self):
+        manager = price_history_module.PriceHistoryManager()
+        manager.price_history = {
+            "us": {
+                "steam": {
+                    "Fresh": [{"price": 1.0, "date": "2026-11-01T00:00:00"}],
+                    "Stale": [{"price": 1.0, "date": "2025-01-01T00:00:00"}],
+                }
+            }
+        }
+
+        assert manager.prune(now=datetime.datetime(2026, 11, 5)) == 0
+        assert manager.get_price_history("Stale", "steam", "us") == []
+        assert manager.get_price_history("Fresh", "steam", "us") != []
+
+    def test_save_price_history_writes_the_file_atomically(self, tmp_path):
+        path = tmp_path / "history.json"
+        manager = price_history_module.PriceHistoryManager(path)
         manager.price_history = {"us": {}}
 
         manager.save_price_history()
 
-        assert json.loads((tmp_path / "price_history.json").read_text()) == {"us": {}}
+        assert json.loads(path.read_text()) == {"us": {}}
+        assert list(tmp_path.glob("*.tmp")) == []
 
     def test_save_price_history_error_is_logged(self, tmp_path):
-        manager = price_history_module.PriceHistoryManager()
+        manager = price_history_module.PriceHistoryManager(tmp_path / "history.json")
         manager.price_history = {"bad": object()}
 
         manager.save_price_history()
 
 
 class TestPriceHistoryModuleFunctions:
-    async def test_add_price_point(self):
-        assert await price_history_module.add_price_point(make_deal(), "us") is True
-        assert await price_history_module.add_price_point({}, "us") is False
-        assert await price_history_module.add_price_point({"title": "x"}, "us") is False
+    async def test_record_scan_wraps_the_manager(self):
+        deal = {"title": "Hades", "store": "Steam", "price": "$9.99", "region": "us"}
+
+        assert await price_history_module.record_scan([deal], "us") == 1
+        assert await price_history_module.record_scan(None, "us") == 0
 
     async def test_get_price_history_lowercases_keys(self):
-        await price_history_module.add_price_point(make_deal(title="Hades", store="Steam"), "US")
+        await price_history_module.record_scan([{"title": "Hades", "store": "Steam", "price": "$9.99"}], "US")
 
         points = await price_history_module.get_price_history("Hades", "STEAM", "US")
 
         assert len(points) == 1
-
-    async def test_is_all_time_low_with_explicit_history(self):
-        deal = make_deal(title="Hades", price="$5")
-
-        assert await price_history_module.is_all_time_low(deal, [{"price": 10.0}]) is True
-        assert await price_history_module.is_all_time_low(deal, [{"price": 4.0}]) is False
-
-    async def test_is_all_time_low_skips_free_and_invalid(self):
-        assert await price_history_module.is_all_time_low({"title": "X", "store": "Steam", "price": "Free"}) is False
-        assert await price_history_module.is_all_time_low({}) is False
-
-    async def test_is_all_time_low_uses_manager_when_no_history(self):
-        deal = make_deal(title="Brand New", store="Steam", price="$5", region="us")
-
-        assert await price_history_module.is_all_time_low(deal) is True
+        assert points[0]["price"] == 9.99
 
 
 class TestFeedbackManager:

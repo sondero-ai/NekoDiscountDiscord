@@ -4,6 +4,7 @@ This module only orchestrates. Parsing lives in ``src.api.*_client``, predicates
 ``src.services.deal_filters`` and caching in ``src.services.cache``.
 """
 
+import asyncio
 import logging
 import re
 from collections.abc import Awaitable, Callable
@@ -25,6 +26,7 @@ from src.services.deal_filters import (
     is_tier_filter,
     sort_by_tier_then_discount,
 )
+from src.services.price_history import price_history_manager
 from src.utils.logger import log_event, logger
 
 #: Steam rows allowed into a multi-store result. Steam enumerates its whole discounted
@@ -252,6 +254,11 @@ async def fetch_deals(
             # Add duration if available
             if not deal.get("duration"):
                 deal["duration"] = "Tidak ada info"
+
+        # Record this scan in the price history. The same call decides ``is_all_time_low`` per
+        # deal (against the prices seen before this scan), which is what the row badge and the
+        # all-time-low notification read. Off the event loop: it ends in a file write.
+        await asyncio.to_thread(price_history_manager.record_scan, all_deals, region)
 
         # Sort deals by tier, then by discount percentage.
         all_deals = sort_by_tier_then_discount(all_deals)

@@ -96,6 +96,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   store search (the measurement behind `docs/STEAM_SOURCE_BLUEPRINT.md`).
 
 ### Fixed
+- **The price history is actually written, and the all-time-low badge means something.**
+  `data/price_history.json` never existed: points were only appended from `/cek` and flushed every
+  *tenth* point *per game*, so a game seen once was never persisted, and `is_all_time_low` returned
+  `True` for a game with no history at all while returning `False` for a genuine new low (the
+  current price was already inside the history it was compared against). Now `fetch_deals` records
+  every scan — `/cek`, the daily push and the four-hourly check all pass through it — one write per
+  scan, at most one point per game per day, 50 points per game, 180 days before a game is
+  forgotten. The flag is decided before the point is appended: an all-time low needs a cheaper
+  non-free point to exist, so a new low is flagged and a repeated low is not. Price parsing learned
+  the Indonesian convention (`Rp164.500` is 164500, not 164.5) and strips Steam's embedded
+  `Diskon 50% - ` prefix.
 - **Notification dedupe survives a restart.** `services/notification_state.py` persists what was
   already announced (free-game titles per region, wishlist timestamps, all-time-low markers) to
   `data/notification_state.json`, written atomically and loaded at construction. Previously the

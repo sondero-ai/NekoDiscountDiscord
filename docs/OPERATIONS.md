@@ -156,6 +156,10 @@ and closes inside two ticks (30 minutes) can be missed. The daily push remains t
 | `deal_filter_applied` | `search_term` / `genre` / `min_discount` / `tier` filter, matched vs total |
 | `cache_hit` / `cache_miss` / `cache_stored` | cache decisions, with key and deal count |
 | `cache_recovered` | the sqlite file was corrupt, quarantined and rebuilt |
+| `price_history_loaded` | the history file was read at boot (also says how many regions) |
+| `price_history_recorded` | a scan was appended: `points` added, `games` tracked |
+| `price_history_unreadable` / `price_history_invalid` | the history file is corrupt or the wrong shape; the bot starts with an empty history and the `📉` badge stays off until it rebuilds |
+| `price_history_save_failed` / `price_history_record_failed` | history could not be written (disk/permissions); the listing is unaffected, the badge and the all-time-low notification will not fire |
 | `notification_state_unreadable` / `notification_state_invalid` | the dedupe file is corrupt or the wrong shape; the bot starts with an empty state and re-announces the current free games once |
 | `notification_state_save_failed` | dedupe state could not be written (disk/permissions); dedupe then only works until the next restart |
 | `cache_cleared` | cache emptied (e.g. after a region change) |
@@ -208,6 +212,9 @@ State that matters: `data/config.json`, `data/user_settings.json`,
 `data/price_history.json`, `data/notification_state.json`,
 `data/free_giveaway_state.json`. The cache (`data/deals_cache.sqlite3`) is disposable, and so is
 `notification_state.json` in a pinch — losing it re-announces the current free games once.
+`price_history.json` is the one file whose loss is not self-healing: the `📉` badge and the
+all-time-low notification need a cheaper point than today's to compare against, so a fresh history
+mutes them for at least a day.
 
 ```bash
 tar czf ~/neko-state-$(date +%F).tgz -C /home/boxd/projects/neko-discount/data \

@@ -11,7 +11,7 @@ from src.services.notification_sender import (
     send_wishlist_discount,
 )
 from src.services.notification_state import NotificationState
-from src.services.price_history import get_price_history, is_all_time_low
+from src.services.price_history import get_price_history
 from src.utils.config_manager import config_manager
 from src.utils.logger import logger
 
@@ -258,11 +258,15 @@ class NotificationService:
                     if self.state.is_all_time_low_notified(game_id):
                         continue
 
-                    # Get price history
+                    # The pipeline flagged the deal while recording the scan (strictly below
+                    # every earlier price for that game), so nothing is recomputed here.
+                    if not deal.get("is_all_time_low"):
+                        continue
+
+                    # History for the embed's "cheapest so far" line
                     price_history = await get_price_history(deal.get("title", ""), deal.get("store", ""), region)
 
-                    # Check if current price is all-time low
-                    if price_history and await is_all_time_low(deal, price_history):
+                    if price_history:
                         logger.info(f"✅ All-time low price detected for {deal.get('title')} in {region}")
 
                         # Send notifications to users in this region subscribed to all-time low notifications

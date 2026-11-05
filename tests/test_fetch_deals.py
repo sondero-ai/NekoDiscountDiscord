@@ -16,6 +16,7 @@ from tests.support import async_getter, async_setter, sample_deals
 fetch_deals_module = importlib.import_module("src.services.deal_pipeline")
 pipeline_module = importlib.import_module("src.services.deal_pipeline")
 cache_module = importlib.import_module("src.services.cache")
+price_history_module = importlib.import_module("src.services.price_history")
 
 
 def store_client(store):
@@ -471,6 +472,50 @@ class TestFetchGogDeals:
 
         assert captured == {"region": "id", "limit": 7}
         assert deals[0]["title"] == "GOG Game"
+
+
+class TestPriceHistoryRecording:
+    """The pipeline is the only writer of the price history; it also decides the ATL flag."""
+
+    @staticmethod
+    def patch_stores(monkeypatch, deals):
+        monkeypatch.setattr(pipeline_module, "SteamClient", store_client(FakeStore(deals)))
+        monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=FakeStore(): store)
+        monkeypatch.setattr(pipeline_module, "GogClient", lambda store=FakeStore(): store)
+
+    async def test_pipeline_records_every_scan(self, monkeypatch):
+        self.patch_stores(
+            monkeypatch, [{"title": "Hades", "store": "Steam", "price": "Diskon 50% - $9.99", "discount_percent": 50}]
+        )
+
+        await pipeline_module.fetch_deals(region="us")
+
+        points = price_history_module.price_history_manager.get_price_history("Hades", "Steam", "us")
+        assert [point["price"] for point in points] == [9.99]
+
+    async def test_second_scan_flags_a_new_all_time_low(self, monkeypatch):
+        self.patch_stores(monkeypatch, [{"title": "Hades", "store": "Steam", "price": "$9.99", "discount_percent": 50}])
+        await pipeline_module.fetch_deals(region="us")
+
+        self.patch_stores(monkeypatch, [{"title": "Hades", "store": "Steam", "price": "$4.99", "discount_percent": 75}])
+        deals = await pipeline_module.fetch_deals(region="us")
+
+        assert deals[0]["is_all_time_low"] is True
+        assert price_history_module.price_history_manager.get_price_history("Hades", "Steam", "us")[-1]["price"] == 4.99
+
+    async def test_first_scan_is_not_an_all_time_low(self, monkeypatch):
+        self.patch_stores(monkeypatch, [{"title": "Hades", "store": "Steam", "price": "$9.99", "discount_percent": 50}])
+
+        deals = await pipeline_module.fetch_deals(region="us")
+
+        assert "is_all_time_low" not in deals[0]
+
+    async def test_history_file_is_written_to_the_data_dir(self, monkeypatch):
+        self.patch_stores(monkeypatch, [{"title": "Hades", "store": "Steam", "price": "$9.99", "discount_percent": 50}])
+
+        await pipeline_module.fetch_deals(region="us")
+
+        assert price_history_module.price_history_manager.path.exists()
 
 
 class TestTierFilter:

@@ -34,15 +34,6 @@ class TestDealCog:
         cog = deal_cog_module.DealCog(FakeBot())
         patch_fetch(monkeypatch, deal_cog_module, sample_deals(12))
 
-        async def fake_price_point(deal, region):
-            return True
-
-        async def fake_atl(deal):
-            return False
-
-        monkeypatch.setattr(deal_cog_module, "add_price_point", fake_price_point)
-        monkeypatch.setattr(deal_cog_module, "is_all_time_low", fake_atl)
-
         await call_command(deal_cog_module.DealCog.cek, cog, interaction, limit=5)
 
         assert interaction.response.deferred is True
@@ -61,16 +52,9 @@ class TestDealCog:
     async def test_cek_single_deal_still_sends_summary_page(self, monkeypatch):
         interaction = FakeInteraction()
         cog = deal_cog_module.DealCog(FakeBot())
-        patch_fetch(monkeypatch, deal_cog_module, [make_deal(store="Steam")])
-
-        async def fake_atl(deal):
-            return True
-
-        async def fake_price_point(deal, region):
-            return True
-
-        monkeypatch.setattr(deal_cog_module, "add_price_point", fake_price_point)
-        monkeypatch.setattr(deal_cog_module, "is_all_time_low", fake_atl)
+        deal = make_deal(store="Steam")
+        deal["is_all_time_low"] = True  # set by the pipeline while recording the scan
+        patch_fetch(monkeypatch, deal_cog_module, [deal])
 
         await call_command(deal_cog_module.DealCog.cek, cog, interaction)
 
@@ -82,15 +66,6 @@ class TestDealCog:
         cog = deal_cog_module.DealCog(FakeBot())
         recorder = []
         patch_fetch(monkeypatch, deal_cog_module, sample_deals(6), recorder)
-
-        async def fake_atl(deal):
-            return False
-
-        async def fake_price_point(deal, region):
-            return True
-
-        monkeypatch.setattr(deal_cog_module, "add_price_point", fake_price_point)
-        monkeypatch.setattr(deal_cog_module, "is_all_time_low", fake_atl)
 
         choice = deal_cog_module.app_commands.Choice(name="S — review terbanyak", value="S")
         await call_command(deal_cog_module.DealCog.cek, cog, interaction, limit=5, tier=choice)
@@ -107,15 +82,6 @@ class TestDealCog:
         cog = deal_cog_module.DealCog(FakeBot())
         recorder = []
         patch_fetch(monkeypatch, deal_cog_module, sample_deals(3), recorder)
-
-        async def fake_atl(deal):
-            return False
-
-        async def fake_price_point(deal, region):
-            return True
-
-        monkeypatch.setattr(deal_cog_module, "add_price_point", fake_price_point)
-        monkeypatch.setattr(deal_cog_module, "is_all_time_low", fake_atl)
 
         await call_command(deal_cog_module.DealCog.cek, cog, interaction, limit=5)
 

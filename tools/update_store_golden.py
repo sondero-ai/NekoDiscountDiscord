@@ -14,11 +14,18 @@ from __future__ import annotations
 
 import asyncio
 import importlib
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
+
+# The pipeline records every scan in the price history. This tool replays recorded payloads, so
+# those fixture prices must never reach the live state file: send the whole run to a scratch dir.
+os.environ.setdefault("NEKO_DATA_DIR", tempfile.mkdtemp(prefix="neko-golden-"))
+os.environ.setdefault("DISCORD_TOKEN", "golden-tool")
 
 import aiohttp  # noqa: E402
 
