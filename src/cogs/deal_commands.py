@@ -1,13 +1,16 @@
 import asyncio
 import datetime
+from collections import Counter
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
 from src.constants.colors import EmbedColors
-from src.locales import get_message
+from src.locales import get_count_message, get_message
+from src.services.deal_filters import is_free_deal
 from src.services.deal_pipeline import fetch_deals
+from src.services.notification_formatter import deal_row
 from src.services.price_history import add_price_point, is_all_time_low
 from src.ui.pagination import PaginationView
 from src.utils.config_manager import config_manager
@@ -28,6 +31,107 @@ store_colors = {
     "Epic": EmbedColors.EPIC_LIST,
     "GOG": EmbedColors.GOG_LIST,
 }
+
+
+#: Rows per detail embed. Twelve fields fit Discord's limit comfortably; eight keeps a page
+#: readable on a phone and still halves the number of pages the old five-row layout needed.
+ROWS_PER_PAGE = 8
+
+#: A page holding a row at or above this discount (or an S-tier row) turns red: the bot already
+#: used red for "hot deal" pages.
+BIG_DISCOUNT = 80
+
+
+def _chunk(rows, size):
+    return [rows[index : index + size] for index in range(0, len(rows), size)]
+
+
+def tier_distribution(deals, lang) -> str:
+    """``S 3 · A 12 · B 20`` for the tiers present, or ``""`` when nothing carries one."""
+    counts = Counter(str(deal.get("tier")) for deal in deals if deal.get("tier"))
+    if not counts:
+        return ""
+    return " · ".join(f"**{tier}** {counts[tier]}" for tier in ("S", "A", "B", "C") if tier in counts)
+
+
+def build_deal_embeds(deals, region, lang, tier_value="all", deal_count=None) -> list[discord.Embed]:
+    """Summary embed plus one group per section, every row in the shared two-line layout.
+
+    Sections keep free giveaways apart from the discounted list; page numbers count the detail
+    embeds only, so the summary can no longer claim to be "page 1" of a set it is not part of.
+    """
+    free_games = [deal for deal in deals if is_free_deal(deal)]
+    discounted_games = [deal for deal in deals if not is_free_deal(deal)]
+    discounted_games.sort(key=lambda deal: deal.get("discount_percent", 0), reverse=True)
+
+    sections: list[tuple[str, list[dict]]] = []
+    if free_games:
+        sections.append((f"{EMOJIS['FREE']} {get_message('embed.free_section', lang)}", free_games))
+    if discounted_games:
+        sections.append((f"{EMOJIS['DISCOUNT']} {get_message('embed.discount_section', lang)}", discounted_games))
+
+    pages: list[tuple[str, list[dict]]] = []
+    for section_title, rows in sections:
+        chunks = _chunk(rows, ROWS_PER_PAGE)
+        for index, chunk in enumerate(chunks, start=1):
+            label = section_title if len(chunks) == 1 else f"{section_title} ({index}/{len(chunks)})"
+            pages.append((label, chunk))
+
+    summary = discord.Embed(
+        title=f"{EMOJIS['DEALS']} {get_message('embed.deals_title', lang)}",
+        description=f"{get_count_message('embed.deals_found', lang, deal_count or len(deals))}\n\n{DIVIDER}",
+        color=discord.Color.from_rgb(*EmbedColors.SUCCESS) if free_games else DISCORD_BLURPLE,
+        timestamp=datetime.datetime.now(),
+    )
+
+    statistics = (
+        f"• {EMOJIS['FREE']} {get_count_message('field.free_games_count', lang, len(free_games))}\n"
+        f"• {EMOJIS['DISCOUNT']} {get_count_message('field.discounted_games_count', lang, len(discounted_games))}\n"
+        f"• 🌍 {get_message('field.region', lang)}: **{region.upper()}**"
+    )
+    if tier_value != "all":
+        statistics += f"\n• ⭐ {get_message('field.tier', lang)}: **{tier_value}**"
+    summary.add_field(name=f"{EMOJIS['STATS']} {get_message('field.statistics', lang)}", value=statistics, inline=False)
+
+    spread = tier_distribution(deals, lang)
+    if spread:
+        summary.add_field(name=f"⭐ {get_message('field.tiers', lang)}", value=spread, inline=False)
+
+    summary.set_footer(
+        text=get_message("footer.deals_summary", lang, count=deal_count or len(deals), region=region.upper())
+    )
+    top_thumbnail = deals[0].get("thumbnail") if deals else None
+    if top_thumbnail and str(top_thumbnail).startswith(("http://", "https://")):
+        summary.set_image(url=top_thumbnail)
+
+    embeds = [summary]
+    total_pages = len(pages)
+    for index, (page_title, chunk) in enumerate(pages, start=1):
+        if chunk and is_free_deal(chunk[0]):
+            color = discord.Color.from_rgb(*EmbedColors.SUCCESS)
+        elif any(
+            str(deal.get("tier")) == "S" or int(deal.get("discount_percent") or 0) >= BIG_DISCOUNT for deal in chunk
+        ):
+            color = discord.Color.from_rgb(*EmbedColors.ERROR)
+        else:
+            color = DISCORD_BLURPLE
+
+        embed = discord.Embed(
+            title=page_title,
+            color=color,
+            timestamp=datetime.datetime.now(),
+        )
+        for deal in chunk:
+            name, value = deal_row(deal, lang)
+            embed.add_field(name=name, value=value, inline=False)
+
+        thumbnail = chunk[0].get("thumbnail") if chunk else None
+        if thumbnail and str(thumbnail).startswith(("http://", "https://")):
+            embed.set_thumbnail(url=thumbnail)
+        embed.set_footer(text=get_message("footer.deals", lang, page=index, total=total_pages, region=region.upper()))
+        embeds.append(embed)
+
+    return embeds
 
 
 class DealCog(commands.Cog):
@@ -140,141 +244,21 @@ class DealCog(commands.Cog):
                 return
             await status_msg.delete()
 
-            # Sort deals by discount percentage (highest first)
-            # First identify free games
-            free_games = [
-                d
-                for d in deals
-                if any(
-                    [
-                        "free" in str(d.get("price", "")).lower(),
-                        "gratis" in str(d.get("price", "")).lower(),
-                        "100% off" in str(d.get("price", "")).lower(),
-                        d.get("price", "") == "0",
-                    ]
-                )
-            ]
+            # Free rows first, then the steepest discount. The row layout itself lives in
+            # src.services.notification_formatter.deal_row, shared with the daily push.
+            free_games = [deal for deal in deals if is_free_deal(deal)]
+            discounted_games = [deal for deal in deals if not is_free_deal(deal)]
+            discounted_games.sort(key=lambda deal: deal.get("discount_percent", 0), reverse=True)
 
-            discounted_games = [d for d in deals if d not in free_games]
-
-            # Sort discounted games by discount percentage
-            discounted_games.sort(key=lambda x: x.get("discount_percent", 0), reverse=True)
-
-            # Combine free and discounted games
-            sorted_deals = free_games + discounted_games
-
-            # Limit display to max 50 games
             user_display_limit = min(scan_limit, 50)
-            sorted_deals = sorted_deals[:user_display_limit]
+            display_deals = (free_games + discounted_games)[:user_display_limit]
 
             logger.info(
-                f"{EMOJIS['INFO']} Mengurutkan hasil: {len(free_games)} game gratis + {len(discounted_games)} game diskon, menampilkan {len(sorted_deals)} game"
+                f"{EMOJIS['INFO']} Mengurutkan hasil: {len(free_games)} game gratis + "
+                f"{len(discounted_games)} game diskon, menampilkan {len(display_deals)} game"
             )
 
-            # Create embeds for each group of 5 games
-            embeds = []
-
-            # Create summary embed
-            summary_embed = discord.Embed(
-                title=f"{EMOJIS['DEALS']} {get_message('embed.deals_title', lang)}",
-                description=f"{get_message('embed.deals_found', lang, count=len(deals))}\n\n{DIVIDER}",
-                color=DISCORD_BLURPLE,
-                timestamp=datetime.datetime.now(),
-            )
-
-            # Add statistics
-            statistics_lines = (
-                f"• {EMOJIS['FREE']} {get_message('field.free_games_count', lang, count=len(free_games))}\n"
-                + f"• {EMOJIS['DISCOUNT']} {get_message('field.discounted_games_count', lang, count=len(discounted_games))}\n"
-                + f"• 🌍 {get_message('field.region', lang)}: **{region.upper()}**"
-            )
-            if tier_value != "all":
-                statistics_lines += f"\n• ⭐ {get_message('field.tier', lang)}: **{tier_value}**"
-
-            summary_embed.add_field(
-                name=f"{EMOJIS['STATS']} {get_message('field.statistics', lang)}",
-                value=statistics_lines,
-                inline=False,
-            )
-
-            # Add thumbnail from first deal
-            if deals and deals[0].get("thumbnail"):
-                summary_embed.set_thumbnail(url=deals[0]["thumbnail"])
-
-            summary_embed.set_footer(
-                text=f"{get_message('footer.last_updated', lang, page=1, total=len(sorted_deals) // 5 + 1)}"
-            )
-            embeds.append(summary_embed)
-
-            # Create embeds for each group of 5 games
-            for i in range(0, len(sorted_deals), 5):
-                chunk = sorted_deals[i : i + 5]
-                page_number = (i // 5) + 1
-                total_pages = (len(sorted_deals) + 4) // 5
-
-                # Determine color based on content using constants
-                if any("gratis" in str(d.get("price", "")).lower() for d in chunk):
-                    embed_color = discord.Color.from_rgb(*EmbedColors.SUCCESS)  # Green for free games
-                elif any(d.get("discount_percent", 0) >= 80 for d in chunk):
-                    embed_color = discord.Color.from_rgb(*EmbedColors.ERROR)  # Red for big discounts
-                else:
-                    embed_color = DISCORD_BLURPLE  # Default blurple
-
-                embed = discord.Embed(
-                    title=f"{EMOJIS['DEALS']} {get_message('embed.deals_title', lang)} ({get_message('footer.deals', lang, page=page_number, total=total_pages, region=region.upper()).split('•')[0].strip()})",
-                    color=embed_color,
-                    timestamp=datetime.datetime.now(),
-                )
-
-                for game in chunk:
-                    # Format price info with emoji indicators
-                    if "gratis" in str(game.get("price", "")).lower() or "free" in str(game.get("price", "")).lower():
-                        price_display = f"{EMOJIS['FREE']} **{get_message('field.status', lang)}**: {game['price']}"
-                    elif game.get("discount_percent", 0) >= 80:
-                        price_display = f"{EMOJIS['DISCOUNT']} **{get_message('field.price', lang)}**: {game['price']}"
-                    else:
-                        price_display = f"💰 **{get_message('field.price', lang)}**: {game['price']}"
-
-                    # Add all-time low badge if applicable
-                    if game.get("is_all_time_low"):
-                        price_display += f" 📉 {get_message('misc.all_time_low_badge', lang)}"
-
-                    # Add duration if available
-                    duration = game.get("duration", "")
-                    duration_text = (
-                        f"\n> {EMOJIS['TIME']} **{get_message('field.duration', lang)}**: {duration}"
-                        if duration
-                        else ""
-                    )
-
-                    # Add store info
-                    store_info = f"\n> {game['store_icon']} **{get_message('field.store', lang)}**: {game['store']}"
-
-                    # Add genres if available
-                    genres = game.get("genres", "Unknown")
-                    genres_text = (
-                        f"\n> 🏷️ **{get_message('field.genre', lang)}**: {genres}"
-                        if genres and genres != "Unknown"
-                        else ""
-                    )
-
-                    embed.add_field(
-                        name=f"__**{game['title']}**__",
-                        value=f"> {price_display}{duration_text}{store_info}{genres_text}",
-                        inline=False,
-                    )
-
-                # Add thumbnail
-                thumb_url = chunk[0].get("thumbnail") if chunk else None
-                if thumb_url and (thumb_url.startswith("http://") or thumb_url.startswith("https://")):
-                    embed.set_thumbnail(url=thumb_url)
-                else:
-                    embed.set_thumbnail(url="https://i.imgur.com/placeholder.png")
-
-                embed.set_footer(
-                    text=get_message("footer.deals", lang, page=page_number, total=total_pages, region=region.upper())
-                )
-                embeds.append(embed)
+            embeds = build_deal_embeds(display_deals, region, lang, tier_value, deal_count=len(deals))
 
             # Use PaginationView for pagination
             if len(embeds) > 1:

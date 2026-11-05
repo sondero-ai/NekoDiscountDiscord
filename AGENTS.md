@@ -145,6 +145,9 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
 - Tiers are per store: `src/models/tiers.py` holds both scales (Steam 100k/10k/1k review counts,
   GOG 10k/2k/500 plus a rating floor of 35). GOG carries a tier for ordering and display, but
   `apply_quality_filter` only drops Steam rows — GOG's page sits entirely inside Steam's long tail.
+- Message rows are built by `notification_formatter.deal_row` and nothing else: `/cek`, the
+  daily push and the notification embeds all call it, so a new surface must not hand-roll a
+  second layout. Placeholders (`Tidak ada info`, `Unknown`) are dropped, never printed.
 - GOG's catalog is fetched as two slices (`CATALOG_SLICES`, page 1 popularity + page 2 discount)
   merged round-robin by product id. Sorting does not move GOG's page; paging does — page 2 holds
   the discounted titles page 1 buries. `_fetch_products(..., page)` appends `&page=N` itself so

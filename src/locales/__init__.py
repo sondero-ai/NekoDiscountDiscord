@@ -101,6 +101,29 @@ def get_message(key: str, lang: str = DEFAULT_LANGUAGE, **kwargs: Any) -> str:
     return message
 
 
+def get_count_message(key: str, lang: str = DEFAULT_LANGUAGE, count: int = 0, **kwargs: Any) -> str:
+    """
+    Pick the singular variant of a count message when the language defines one.
+
+    Only English needs the ``<key>_one`` form: Indonesian says "1 game gratis" with the
+    plural key, so falling back to the base key keeps that language intact instead of
+    leaking an English singular through the missing-key fallback.
+
+    Args:
+        key: Base message key, e.g. ``field.free_games_count``.
+        lang: Language code ("en" or "id").
+        count: The number being rendered.
+        **kwargs: Values to interpolate (``count`` is supplied automatically).
+
+    Returns:
+        The localized message for that count.
+    """
+    singular = f"{key}_one"
+    if count == 1 and has_message(singular, lang):
+        key = singular
+    return get_message(key, lang, count=count, **kwargs)
+
+
 def get_available_languages() -> list:
     """
     Get list of available language codes.

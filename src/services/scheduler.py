@@ -3,9 +3,10 @@ import datetime
 
 import discord
 
+from src.locales import get_message
 from src.services.cache import deal_cache
 from src.services.deal_pipeline import fetch_deals
-from src.services.notification_formatter import format_tier_line
+from src.services.notification_formatter import deal_row, store_emoji
 from src.utils.config_manager import config_manager
 from src.utils.discord_webhook import webhook_manager
 from src.utils.logger import logger
@@ -182,59 +183,38 @@ async def send_daily_update_to_channel(
         if not deals:
             return
 
-        # Format title and description based on language
-        if language == "id":
-            title = "🎮 Update Promo Game Harian"
-            description = "Berikut adalah promo game terbaik hari ini!"
-        else:
-            title = "🎮 Daily Game Deals Update"
-            description = "Check out today's best game deals!"
-
-        # Create embed
-        embed = discord.Embed(title=title, description=description, color=discord.Color.blue())
-
-        # Add the top 5 deals
-        top_deals = deals[:5]
-        for deal in top_deals:
-            store = deal.get("store", "Unknown")
-            store_emoji = (
-                "🎯" if store == "Steam" else "🌟" if store == "Epic Games" else "🎲" if store == "GOG" else "🎮"
-            )
-
-            tier_line = format_tier_line(deal, language)
-            value = (
-                f"💰 **{'Harga' if language == 'id' else 'Price'}:** {deal.get('price', 'Unknown')}\n"
-                f"🔥 **{'Diskon' if language == 'id' else 'Discount'}:** {deal.get('discount_percent', 0)}%"
-            )
-            if tier_line:
-                value += f"\n{tier_line}"
-
-            embed.add_field(
-                name=f"{store_emoji} {deal.get('title', 'Unknown')}",
-                value=value,
-                inline=False,
-            )
-
-        # Add thumbnail
-        if top_deals and top_deals[0].get("thumbnail"):
-            embed.set_thumbnail(url=top_deals[0].get("thumbnail"))
-
-        # Add footer
-        if len(deals) > 5:
-            remaining = len(deals) - 5
-            if language == "id":
-                footer_text = f"...dan {remaining} promo lainnya • Region: {region.upper()}"
-            else:
-                footer_text = f"...and {remaining} more deals • Region: {region.upper()}"
-        else:
-            footer_text = f"Region: {region.upper()}" if language == "id" else f"Region: {region.upper()}"
-
-        embed.set_footer(text=footer_text)
-        embed.timestamp = datetime.datetime.now()
-
-        # Send embed
+        embed = build_daily_update_embed(deals, region, language)
         await channel.send(embed=embed)
 
     except Exception as e:
         logger.error(f"❌ Error saat mengirim update harian ke channel: {e}")
         raise
+
+
+def build_daily_update_embed(deals: list[dict], region: str, language: str = "en") -> discord.Embed:
+    """The daily push embed: the five best rows, every string localized.
+
+    Rows come from the shared ``deal_row`` layout, so a push row and a ``/cek`` row for the
+    same game read identically; each title links to its store page.
+    """
+    embed = discord.Embed(
+        title=f"🎮 {get_message('embed.daily_title', language)}",
+        description=get_message("embed.daily_desc", language),
+        color=discord.Color.blue(),
+    )
+
+    top_deals = deals[:5]
+    for deal in top_deals:
+        name, value = deal_row(deal, language, show_genres=False)
+        embed.add_field(name=f"{store_emoji(deal.get('store'))} {name}", value=value, inline=False)
+
+    if top_deals and top_deals[0].get("thumbnail"):
+        embed.set_thumbnail(url=top_deals[0]["thumbnail"])
+
+    footer_parts = [get_message("footer.daily_region", language, region=region.upper())]
+    if len(deals) > len(top_deals):
+        footer_parts.insert(0, get_message("footer.daily_more", language, count=len(deals) - len(top_deals)))
+    footer_parts.append(get_message("footer.daily_hint", language))
+    embed.set_footer(text=" • ".join(footer_parts))
+    embed.timestamp = datetime.datetime.now()
+    return embed

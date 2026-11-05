@@ -6,8 +6,10 @@ so no gateway connection or network access is involved.
 
 import importlib
 
+import discord
 import pytest
 
+from src.constants.colors import EmbedColors
 from tests.support import FakeBot, FakeChannel, FakeInteraction, call_command, make_deal, sample_deals
 
 deal_cog_module = importlib.import_module("src.cogs.deal_commands")
@@ -387,3 +389,75 @@ def test_fake_channel_is_messageable():
     import discord
 
     assert isinstance(FakeChannel(), discord.abc.Messageable)
+
+
+class TestBuildDealEmbeds:
+    """The /cek layout: summary, free section, discount pages, shared row layout."""
+
+    def deal(self, index, **overrides):
+        deal = make_deal(title=f"Game {index}", store="GOG", price="$1.99", discount_percent=70)
+        deal.update({"tier": "B", "review_count": 2_000, "genres": "Action", "duration": "Tidak ada info"})
+        deal.update(overrides)
+        return deal
+
+    def test_summary_page_is_not_numbered(self):
+        embeds = deal_cog_module.build_deal_embeds([self.deal(1), self.deal(2)], "us", "en", deal_count=9)
+
+        summary = embeds[0]
+        assert summary.footer.text == "Last updated • 9 deals • Region: US"
+        assert "Found **9** game deals!" in summary.description
+        assert embeds[1].footer.text == "Page 1/1 • Region: US"
+
+    def test_free_rows_get_their_own_section(self):
+        free = self.deal(1, store="Epic Games", price="Free", is_free=True, genres="Unknown")
+        embeds = deal_cog_module.build_deal_embeds([free, self.deal(2)], "us", "en")
+
+        assert embeds[1].title == "🎁 Free Games"
+        assert embeds[2].title == "💸 Discounted Deals"
+
+    def test_rows_per_page_is_eight_and_pages_are_counted(self):
+        embeds = deal_cog_module.build_deal_embeds([self.deal(index) for index in range(9)], "us", "en")
+
+        pages = embeds[1:]
+        assert [len(page.fields) for page in pages] == [8, 1]
+        assert pages[0].title == "💸 Discounted Deals (1/2)"
+        assert pages[1].title == "💸 Discounted Deals (2/2)"
+        assert pages[0].footer.text == "Page 1/2 • Region: US"
+        assert pages[1].footer.text == "Page 2/2 • Region: US"
+
+    def test_titles_are_linked_and_rows_share_the_layout(self):
+        deal = self.deal(1, store_link="https://www.gog.com/en/game/game_1")
+
+        embeds = deal_cog_module.build_deal_embeds([deal], "us", "en")
+
+        name, value = embeds[1].fields[0].name, embeds[1].fields[0].value
+        assert name == "[**Game 1**](https://www.gog.com/en/game/game_1)"
+        assert value == "> 💰 **$1.99** · 🔥 **-70%** · 🎲 GOG\n> ⭐ **B** · 2k reviews · 🏷️ Action"
+
+    def test_singular_count_in_english(self):
+        free = self.deal(1, store="Epic Games", price="Free", is_free=True)
+
+        embeds = deal_cog_module.build_deal_embeds([free], "en", "en")
+
+        assert "• 🎁 1 free game" in embeds[0].fields[0].value
+
+    def test_tier_spread_lists_only_present_tiers(self):
+        embeds = deal_cog_module.build_deal_embeds(
+            [self.deal(1, tier="S"), self.deal(2, tier="B"), self.deal(3, tier="C")], "us", "en"
+        )
+
+        assert embeds[0].fields[1].name == "⭐ Tier spread"
+        assert embeds[0].fields[1].value == "**S** 1 · **B** 1 · **C** 1"
+
+    def test_no_tier_data_leaves_the_spread_field_out(self):
+        embeds = deal_cog_module.build_deal_embeds([self.deal(1, tier=None)], "us", "en")
+
+        assert len(embeds[0].fields) == 1
+
+    def test_free_section_page_is_green(self):
+        free = self.deal(1, store="Epic Games", price="Free", is_free=True)
+
+        embeds = deal_cog_module.build_deal_embeds([free], "us", "en")
+
+        assert embeds[0].color == discord.Color.from_rgb(*EmbedColors.SUCCESS)
+        assert embeds[1].color == discord.Color.from_rgb(*EmbedColors.SUCCESS)

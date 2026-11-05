@@ -84,6 +84,11 @@ MESSAGES = {
     # EMBED DESCRIPTIONS (Deskripsi Embed)
     # ============================================
     "embed.deals_found": "Ditemukan **{count}** promo game!",
+    "embed.deals_found_one": "Ditemukan **1** promo game!",
+    "embed.free_section": "Game Gratis",
+    "embed.discount_section": "Promo Diskon",
+    "embed.daily_title": "Update Promo Game Harian",
+    "embed.daily_desc": "Promo terbaik hari ini, diurutkan per tier dan diskon.",
     "embed.wishlist_count": "Berikut adalah {count} game di wishlist kamu:",
     "embed.free_games_desc": "Ada **{count}** game gratis baru yang bisa kamu klaim sekarang:",
     "embed.wishlist_discount_desc": "Hai! Ada game di wishlist kamu yang sedang diskon!",
@@ -109,7 +114,11 @@ MESSAGES = {
     "field.manage_notifications": "Kelola Notifikasi",
     "field.statistics": "Statistik",
     "field.free_games_count": "{count} game gratis",
+    "field.free_games_count_one": "1 game gratis",
     "field.discounted_games_count": "{count} game diskon",
+    "field.discounted_games_count_one": "1 game diskon",
+    "field.free": "Gratis",
+    "field.tiers": "Sebaran Tier",
     "field.example": "Contoh",
     "field.usage": "Penggunaan",
     "field.parameters": "Parameter",
@@ -130,6 +139,10 @@ MESSAGES = {
     "footer.language_set": "Semua pesan bot sekarang akan ditampilkan dalam Bahasa Indonesia",
     "footer.currency_format": "Mata uang game akan ditampilkan dalam format ini",
     "footer.last_updated": "Terakhir diperbarui • Halaman {page}/{total}",
+    "footer.deals_summary": "Terakhir diperbarui • {count} promo • Region: {region}",
+    "footer.daily_more": "...dan {count} promo lainnya",
+    "footer.daily_region": "Region: {region}",
+    "footer.daily_hint": "Ketik /cek untuk daftar lengkap",
     "footer.bot_tagline": "NekoDiscount Bot • Menghemat adalah Gaya Hidup",
     # ============================================
     # BUTTON LABELS (Label Tombol)

@@ -1,9 +1,16 @@
-"""Unit tests for the tier line shown in the daily update embed."""
+"""Unit tests for the shared deal row layout and the price/quality lines behind it."""
 
 import pytest
 
 from src.models.deal import Deal
-from src.services.notification_formatter import compact_review_count, format_tier_line
+from src.services.notification_formatter import (
+    clean_price_text,
+    compact_review_count,
+    deal_row,
+    format_price_line,
+    format_quality_line,
+    is_placeholder,
+)
 
 
 class TestCompactReviewCount:
@@ -25,24 +32,135 @@ class TestCompactReviewCount:
         assert compact_review_count(count) == expected
 
 
-class TestFormatTierLine:
-    def test_steam_row_with_tier_and_reviews(self):
-        deal = {"store": "Steam", "tier": "A", "review_count": 12_500}
+class TestCleanPriceText:
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("Diskon 90% - $1.99", "$1.99"),
+            ("Diskon 50% - Rp19.999", "Rp 19.999"),
+            ("90% off - $4.99", "$4.99"),
+            ("Discount 25% - €9.99", "€9.99"),
+            ("$1.99", "$1.99"),
+            ("Rp 34.900", "Rp 34.900"),
+            ("Rp164.500", "Rp 164.500"),
+            ("Gratis!", "Gratis!"),
+            ("", ""),
+        ],
+    )
+    def test_prefix_is_dropped(self, raw, expected):
+        assert clean_price_text(raw) == expected
 
-        assert format_tier_line(deal, "en") == "> ⭐ **Tier**: A · 12.5k reviews"
 
-    def test_steam_row_without_review_count_shows_tier_only(self):
-        assert format_tier_line({"tier": "S", "review_count": 0}, "en") == "> ⭐ **Tier**: S"
+class TestIsPlaceholder:
+    @pytest.mark.parametrize("value", ["Tidak ada info", "No info", "Unknown", "Tidak diketahui", "-", "", None])
+    def test_placeholders(self, value):
+        assert is_placeholder(value) is True
 
-    def test_localized_label(self):
-        assert format_tier_line({"tier": "S", "review_count": 534_000}, "id") == ("> ⭐ **Tier**: S · 534k ulasan")
+    @pytest.mark.parametrize("value", ["Gratis sampai 05 Nov 2026", "Action, RPG", "Tidak ada"])
+    def test_real_values(self, value):
+        assert is_placeholder(value) is False
 
-    def test_store_without_review_data_gets_no_line(self):
-        assert format_tier_line({"store": "GOG", "discount_percent": 80}, "en") == ""
-        assert format_tier_line({"store": "Epic Games"}, "id") == ""
+
+class TestFormatPriceLine:
+    def test_steam_discount_row_shows_price_once(self):
+        deal = {"store": "Steam", "price": "Diskon 90% - $1.99", "discount_percent": 90}
+
+        assert format_price_line(deal, "en") == "💰 **$1.99** · 🔥 **-90%**"
+
+    def test_gog_row_reads_the_same_way(self):
+        deal = {"store": "GOG", "price": "$1.99", "discount_percent": 90}
+
+        assert format_price_line(deal, "en") == "💰 **$1.99** · 🔥 **-90%**"
+
+    def test_giveaway_is_labelled(self):
+        assert format_price_line({"is_free": True, "price": "Gratis!"}, "id") == "🎁 **Gratis**"
+
+    def test_zero_price_counts_as_free(self):
+        assert format_price_line({"price": "Rp 0", "discount_percent": 100}, "en") == "🎁 **Free**"
+
+    def test_full_price_row_has_no_percentage(self):
+        assert format_price_line({"price": "$19.99", "discount_percent": 0}, "en") == "💰 **$19.99**"
+
+
+class TestFormatQualityLine:
+    def test_tier_with_reviews(self):
+        assert format_quality_line({"tier": "A", "review_count": 12_500}, "en") == "⭐ **A** · 12.5k reviews"
+
+    def test_tier_without_reviews(self):
+        assert format_quality_line({"tier": "S", "review_count": 0}, "en") == "⭐ **S**"
+
+    def test_localized_review_label(self):
+        assert format_quality_line({"tier": "S", "review_count": 534_000}, "id") == "⭐ **S** · 534k ulasan"
+
+    @pytest.mark.parametrize("deal", [{"store": "GOG", "discount_percent": 80}, {"store": "Epic Games"}])
+    def test_store_without_review_data_gets_no_line(self, deal):
+        assert format_quality_line(deal, "en") == ""
 
     def test_deal_model_has_no_tier_attribute(self):
         """``Deal`` predates the tier gate; it must not raise and must not add a line."""
         deal = Deal(title="Cyberpunk 2077", store="Steam", price="Rp 300.000")
 
-        assert format_tier_line(deal, "en") == ""
+        assert format_quality_line(deal, "en") == ""
+
+
+class TestDealRow:
+    def test_two_line_row_for_a_gog_deal(self):
+        deal = {
+            "title": "Alan Wake",
+            "store": "GOG",
+            "price": "$1.49",
+            "discount_percent": 85,
+            "tier": "A",
+            "review_count": 2_500,
+            "genres": "Action, Horror",
+            "duration": "Tidak ada info",
+            "store_link": "https://www.gog.com/en/game/alan_wake",
+        }
+
+        name, value = deal_row(deal, "id")
+
+        assert name == "[**Alan Wake**](https://www.gog.com/en/game/alan_wake)"
+        assert value == "> 💰 **$1.49** · 🔥 **-85%** · 🎲 GOG\n> ⭐ **A** · 2.5k ulasan · 🏷️ Action, Horror"
+
+    def test_placeholder_lines_are_dropped(self):
+        deal = {"title": "Bare", "store": "Steam", "price": "$4.99", "duration": "Tidak ada info", "genres": "Unknown"}
+
+        name, value = deal_row(deal, "en")
+
+        assert name == "**Bare**"
+        assert value == "> 💰 **$4.99** · 🎮 Steam"
+
+    def test_giveaway_row_carries_its_window(self):
+        deal = {
+            "title": "Sorry We're Closed",
+            "store": "Epic Games",
+            "price": "Gratis!",
+            "is_free": True,
+            "duration": "Gratis sampai 05 Nov 2026",
+        }
+
+        _, value = deal_row(deal, "id")
+
+        assert value == "> 🎁 **Gratis** · 🌟 Epic Games\n> ⏱️ Gratis sampai 05 Nov 2026"
+
+    def test_all_time_low_badge_is_appended(self):
+        deal = {"title": "Cheap", "store": "Steam", "price": "$1.99", "discount_percent": 80, "is_all_time_low": True}
+
+        _, value = deal_row(deal, "en")
+
+        assert "📉 **[All-Time Low!]**" in value
+
+    def test_deal_model_renders_without_extra_keys(self):
+        deal = Deal(title="Cyberpunk 2077", store="Steam", price="Rp 300.000", genres="RPG", thumbnail="")
+
+        name, value = deal_row(deal, "id")
+
+        assert name == "**Cyberpunk 2077**"
+        assert value.startswith("> 💰 **Rp 300.000** · 🎮 Steam")
+
+    def test_genres_and_duration_can_be_hidden(self):
+        deal = {"title": "Push", "store": "GOG", "price": "$2.99", "genres": "Action", "duration": "3 hari"}
+
+        _, value = deal_row(deal, "en", show_genres=False, show_duration=False)
+
+        assert value == "> 💰 **$2.99** · 🎲 GOG"

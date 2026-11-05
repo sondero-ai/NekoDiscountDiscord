@@ -181,11 +181,41 @@ giveaway) and `sort_by_tier_then_discount` (tier first, discount second). Steam 
 capped at `STEAM_MAX_ROWS = 20` per multi-store result, because it enumerates its
 whole discounted catalogue while GOG and Epic list one page.
 
-The daily push shows the tier: `notification_formatter.format_tier_line` renders
-`> ⭐ **Tier**: A · 12.5k reviews` (labels `field.tier` / `field.reviews`, both
-localized; counts abbreviated by `compact_review_count`). It returns an empty string
-for rows without review data, so GOG, Epic and giveaway entries keep their old
-two-line layout byte for byte.
+The tier shows up in both surfaces through one function: `notification_formatter.deal_row`
+returns the `(field_name, field_value)` pair every message uses, so a `/cek` row and a push row
+for the same game read identically.
+
+```
+/cek row                          push row
+**Alan Wake**  (linked)           🎲 [**Alan Wake**](https://www.gog.com/en/game/alan_wake)
+> 💰 **$1.49** · 🔥 **-85%** · 🎲 GOG      > 💰 **$1.49** · 🔥 **-85%** · 🎲 GOG
+> ⭐ **A** · 2.5k ulasan · 🏷️ Action, Horror            > ⭐ **A** · 2.5k ulasan
+```
+
+Rules the layout follows:
+
+- **One price shape for every store.** `clean_price_text` strips the discount prefix a store
+  embeds in its price string (`Diskon 90% - Rp164.500` → `Rp 164.500`) and evens out the currency
+  spacing, so Steam (`Rp164.500`) and GOG (`Rp 21.000`) render the same way. The percentage is
+  printed once, as its own token.
+- **Nothing a store did not report is printed.** `is_placeholder` drops `Tidak ada info`,
+  `Unknown` and friends, so a GOG row without a duration is one line instead of two.
+- **Quality line** (`format_quality_line`): `⭐ **A** · 60.4k ulasan`, counts abbreviated by
+  `compact_review_count`, labels `field.tier` / `field.reviews`. Empty for rows without review
+  data.
+- **`/cek` is sectioned**: a summary embed (counts, region, active tier filter, tier spread,
+  big image of the top deal) then `🎁 Game Gratis` and `💸 Promo Diskon` pages of
+  `ROWS_PER_PAGE = 8` rows. Page numbers count detail embeds only, so the summary is not
+  "page 1" of a set it does not belong to.
+- **Colours signal content**: green for a free page, red for a page holding an S-tier row or one
+  at `BIG_DISCOUNT = 80`% off, blurple otherwise.
+- **Counts inflect**: `get_count_message` in `src/locales` picks `<key>_one` when the language
+  defines it, which is how English stops saying "1 free games"; Indonesian keeps the plural key.
+- **Every string is localized.** The push reads `embed.daily_title`, `embed.daily_desc`,
+  `footer.daily_more`, `footer.daily_region`, `footer.daily_hint` — no hardcoded `Harga` /
+  `Diskon` left in `scheduler.py`.
+- **Limits checked with live data**: 8 rows per embed is well inside Discord's 25-field and
+  6000-character budget (measured: ≤ 1 503 characters per embed over 50 live deals).
 
 ### Per-store tier scales
 

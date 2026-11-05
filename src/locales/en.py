@@ -83,6 +83,11 @@ MESSAGES = {
     # EMBED DESCRIPTIONS
     # ============================================
     "embed.deals_found": "Found **{count}** game deals!",
+    "embed.deals_found_one": "Found **1** game deal!",
+    "embed.free_section": "Free Games",
+    "embed.discount_section": "Discounted Deals",
+    "embed.daily_title": "Daily Game Deals Update",
+    "embed.daily_desc": "Today's best deals, ranked by tier and discount.",
     "embed.wishlist_count": "Here are the {count} games in your wishlist:",
     "embed.free_games_desc": "There are **{count}** new free games you can claim now:",
     "embed.wishlist_discount_desc": "Hey! A game in your wishlist is on sale!",
@@ -108,7 +113,11 @@ MESSAGES = {
     "field.manage_notifications": "Manage Notifications",
     "field.statistics": "Statistics",
     "field.free_games_count": "{count} free games",
+    "field.free_games_count_one": "1 free game",
     "field.discounted_games_count": "{count} discounted games",
+    "field.discounted_games_count_one": "1 discounted game",
+    "field.free": "Free",
+    "field.tiers": "Tier spread",
     "field.example": "Example",
     "field.usage": "Usage",
     "field.parameters": "Parameters",
@@ -129,6 +138,10 @@ MESSAGES = {
     "footer.language_set": "All bot messages will now be displayed in English",
     "footer.currency_format": "Game prices will be displayed in this format",
     "footer.last_updated": "Last updated • Page {page}/{total}",
+    "footer.deals_summary": "Last updated • {count} deals • Region: {region}",
+    "footer.daily_more": "...and {count} more deals",
+    "footer.daily_region": "Region: {region}",
+    "footer.daily_hint": "Run /cek for the full list",
     "footer.bot_tagline": "NekoDiscount Bot • Saving is a Lifestyle",
     # ============================================
     # BUTTON LABELS

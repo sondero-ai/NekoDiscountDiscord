@@ -56,6 +56,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   baseline now holds the full objects (39 commands; descriptions and parameters included).
 
 ### Added
+- **One message layout for every deal row.** `notification_formatter.deal_row` builds the
+  `(name, value)` pair shared by `/cek`, the daily push and the notification embeds: a linked
+  bold title, then `> 💰 **$1.49** · 🔥 **-85%** · 🎲 GOG` and a quality line
+  (`> ⭐ **A** · 2.5k ulasan · 🏷️ Action, Horror`). Prices use one shape across stores
+  (`clean_price_text` strips Steam's embedded `Diskon 90% - ` prefix and evens the currency
+  spacing, so `Rp164.500` prints as `Rp 164.500`), placeholder lines (`Tidak ada info`) are
+  dropped instead of printed, every title links to its store page, and the push strings moved
+  from `scheduler.py` into `src/locales`.
+- **`/cek` is sectioned and denser.** A summary embed (counts, region, tier filter, tier spread,
+  image of the top deal) precedes `🎁 Game Gratis` and `💸 Promo Diskon` sections at
+  `ROWS_PER_PAGE = 8`, so 50 deals take 9 embeds instead of 11. Page numbers count detail embeds
+  only — the summary no longer claims to be "page 1". Colours: green for a free page, red for a
+  page with an S-tier row or a ≥80% discount.
+- **Counts inflect.** `get_count_message` picks the `<key>_one` variant when the language defines
+  one, which fixes the English "1 free games"; Indonesian keeps its plural key.
 - **`/cek` can be narrowed to a quality tier.** The command gained an optional `tier` choice —
   `all` (default), `S`, `A`, `B` — which keeps rows at or above that tier
   (`apply_tier_filter`). Rows from stores that publish no review count (Epic, live giveaways) are

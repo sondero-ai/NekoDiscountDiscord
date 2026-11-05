@@ -111,7 +111,7 @@ class TestSendDailyUpdateToChannel:
 
         embed = channel.sent[0]["kwargs"]["embed"]
         assert embed.title == "🎮 Update Promo Game Harian"
-        assert embed.footer.text == "Region: ID"
+        assert embed.footer.text == "Region: ID • Ketik /cek untuk daftar lengkap"
 
     async def test_store_emoji_mapping(self):
         channel = FakeChannel()
@@ -120,7 +120,7 @@ class TestSendDailyUpdateToChannel:
         await scheduler_module.send_daily_update_to_channel(channel, deals, "us", "en")
 
         embed = channel.sent[0]["kwargs"]["embed"]
-        assert [field.name[0] for field in embed.fields] == ["🌟", "🎲", "🎮"]
+        assert [field.name[0] for field in embed.fields] == ["🌟", "🎲", "🏪"]
 
     async def test_tier_suffix_and_order_for_mixed_batch(self):
         channel = FakeChannel()
@@ -136,24 +136,42 @@ class TestSendDailyUpdateToChannel:
 
         embed = channel.sent[0]["kwargs"]["embed"]
         assert [field.name.split(" ", 1)[1] for field in embed.fields] == [
-            "Borderlands 2",
-            "Dying Light",
-            "Unknown 94%",
+            "**Borderlands 2**",
+            "**Dying Light**",
+            "**Unknown 94%**",
         ]
-        assert "> ⭐ **Tier**: S · 123k ulasan" in embed.fields[0].value
-        assert "> ⭐ **Tier**: A · 12.5k ulasan" in embed.fields[1].value
-        assert "> ⭐ **Tier**: C · 600 ulasan" in embed.fields[2].value
+        assert "> ⭐ **S** · 123k ulasan" in embed.fields[0].value
+        assert "> ⭐ **A** · 12.5k ulasan" in embed.fields[1].value
+        assert "> ⭐ **C** · 600 ulasan" in embed.fields[2].value
 
-    async def test_stores_without_review_data_keep_the_old_layout(self):
+    async def test_rows_without_review_data_stay_one_line(self):
+        """A push row is one quoted line plus the quality line when the store reports one."""
         channel = FakeChannel()
         deals = [make_deal(title="GOG Game", store="GOG"), make_deal(title="Epic Game", store="Epic Games")]
 
         await scheduler_module.send_daily_update_to_channel(channel, deals, "us", "en")
 
         embed = channel.sent[0]["kwargs"]["embed"]
-        for field in embed.fields:
-            assert "Tier" not in field.value
-            assert field.value.count("\n") == 1  # price line + discount line, nothing else
+        assert [field.value for field in embed.fields] == [
+            "> 💰 **$9.99** · 🔥 **-50%** · 🎲 GOG",
+            "> 💰 **$9.99** · 🔥 **-50%** · 🌟 Epic Games",
+        ]
+
+    async def test_push_row_and_cek_row_share_the_layout(self):
+        """The push hides genres, the listing shows them; the price/store line is identical."""
+        from src.services.notification_formatter import deal_row
+
+        channel = FakeChannel()
+        deal = make_deal(title="Borderlands 2", store="Steam", price="$1.99", discount_percent=90)
+        deal.update({"tier": "S", "review_count": 123_456, "store_link": "https://store.steampowered.com/app/49520"})
+
+        await scheduler_module.send_daily_update_to_channel(channel, [deal], "us", "en")
+
+        embed = channel.sent[0]["kwargs"]["embed"]
+        _, listing_value = deal_row(deal, "en")
+        push_value = embed.fields[0].value
+        assert push_value == listing_value.split("\n")[0] + "\n> ⭐ **S** · 123k reviews"
+        assert embed.fields[0].name.startswith("🎮 [**Borderlands 2**](https://store.steampowered.com/app/49520)")
 
     async def test_empty_deals_send_nothing(self):
         channel = FakeChannel()
