@@ -1,0 +1,25 @@
+[Unit]
+Description=NekoDiscount free-to-keep giveaway watcher (one Steam poll)
+Documentation=https://github.com/sondero-ai/NekoDiscountDiscord
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=boxd
+Group=boxd
+WorkingDirectory=/home/boxd/projects/neko-discount
+Environment=TZ=Asia/Jakarta
+Environment=PYTHONUNBUFFERED=1
+Environment=NEKO_DATA_DIR=/home/boxd/projects/neko-discount/data
+# Posts as NekoDiscount into #promoneko. The token comes from the project env file
+# (mode 600, owned by boxd); it is never written to the journal.
+EnvironmentFile=/home/boxd/projects/neko-discount/.env
+Environment=FREE_GIVEAWAY_CHANNEL=1567791963397165157
+ExecStart=/usr/local/bin/neko-free-giveaway --live
+StandardOutput=journal
+StandardError=journal
+
+# No OnFailure= hook: neko-discount-alert.service hardcodes SERVICE=neko-discount, so it
+# would report the wrong service. A failed post exits 3, is logged with the app id, and the
+# next tick retries it (the app id is not recorded until the post succeeds).

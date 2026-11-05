@@ -9,9 +9,14 @@ giveaway to a Discord webhook.
 The default is a dry run. A dry run never posts and never writes the state file, so it
 cannot swallow a giveaway that the live run should announce.
 
+Delivery, in order of preference: a canonical Discord webhook URL
+(``$FREE_GIVEAWAY_WEBHOOK`` / ``--webhook``), otherwise the bot token plus a channel id
+(``$DISCORD_TOKEN`` with ``$FREE_GIVEAWAY_CHANNEL`` / ``--channel``).
+
 State: ``$NEKO_DATA_DIR/free_giveaway_state.json`` (pruned after 120 days).
 Usage:
     python -m tools.free_giveaway_watch --json
+    FREE_GIVEAWAY_CHANNEL=<channel id> python -m tools.free_giveaway_watch --live
     FREE_GIVEAWAY_WEBHOOK=<url> python -m tools.free_giveaway_watch --live
 """
 
@@ -24,6 +29,7 @@ import json
 import os
 import sys
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +40,12 @@ from src.utils.discord_webhook import is_valid_webhook_url
 DEFAULT_REGIONS = ("id", "us")
 STATE_RETENTION_DAYS = 120
 WEBHOOK_ENV = "FREE_GIVEAWAY_WEBHOOK"
+CHANNEL_ENV = "FREE_GIVEAWAY_CHANNEL"
+TOKEN_ENV = "DISCORD_TOKEN"
+DISCORD_API = "https://discord.com/api/v10"
+# Discord's edge answers HTTP 403 "error code: 1010" to the default `Python-urllib/3.x`
+# User-Agent, so every REST call must send a real one.
+USER_AGENT = "DiscordBot (https://github.com/sondero-ai/NekoDiscountDiscord, 1.0)"
 ANNOUNCED_AT = "announced_at"
 STATE_FILE = "free_giveaway_state.json"
 
@@ -131,13 +143,50 @@ def render(deal: dict[str, Any]) -> str:
     return f"🎁 **{deal.get('title', 'Unknown')}** — gratis (100% off) · Region {region}\n{link}"
 
 
-def post(webhook_url: str, text: str) -> None:
-    """POST one message; raises on any non-2xx answer so the caller can retry later."""
+def post_webhook(webhook_url: str, text: str) -> None:
+    """POST one message to a Discord webhook; raises on any non-2xx answer."""
     payload = json.dumps({"content": text, "username": "NekoDiscount Giveaway"}).encode()
-    request = urllib.request.Request(webhook_url, data=payload, headers={"Content-Type": "application/json"})
+    request = urllib.request.Request(
+        webhook_url,
+        data=payload,
+        headers={"Content-Type": "application/json", "User-Agent": USER_AGENT},
+    )
     with urllib.request.urlopen(request, timeout=15) as response:
         if response.status not in (200, 204):
             raise RuntimeError(f"webhook answered HTTP {response.status}")
+
+
+def post_message(channel_id: str, token: str, text: str) -> None:
+    """POST one message as the bot; raises on any non-2xx answer.
+
+    The token comes from the environment and is never logged.
+    """
+    payload = json.dumps({"content": text}).encode()
+    request = urllib.request.Request(
+        f"{DISCORD_API}/channels/{channel_id}/messages",
+        data=payload,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bot {token}",
+            "User-Agent": USER_AGENT,
+        },
+    )
+    with urllib.request.urlopen(request, timeout=15) as response:
+        if response.status not in (200, 201):
+            raise RuntimeError(f"discord answered HTTP {response.status}")
+
+
+def build_sender(channel: str, webhook: str, token: str) -> Callable[[str], None] | None:
+    """Pick the delivery path: a canonical webhook, else bot token plus channel id.
+
+    ``None`` means a live run has nowhere to post, so it refuses instead of dropping the
+    announcement silently.
+    """
+    if is_valid_webhook_url(webhook):
+        return lambda text: post_webhook(webhook, text)
+    if channel and token:
+        return lambda text: post_message(channel, token, text)
+    return None
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -147,6 +196,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--region", action="append", default=None, help="scan this region; repeatable")
     parser.add_argument("--state", type=Path, default=None, help="state file path override")
     parser.add_argument("--webhook", default=None, help=f"webhook URL (default: ${WEBHOOK_ENV})")
+    parser.add_argument("--channel", default=None, help=f"channel id to post as the bot (default: ${CHANNEL_ENV})")
     return parser
 
 
@@ -155,6 +205,8 @@ def run(argv: list[str] | None = None) -> int:
     regions = tuple(args.region) if args.region else DEFAULT_REGIONS
     state_path = args.state or data_file(STATE_FILE)
     webhook = args.webhook or os.getenv(WEBHOOK_ENV, "")
+    channel = args.channel or os.getenv(CHANNEL_ENV, "")
+    token = os.getenv(TOKEN_ENV, "")
 
     state = prune_state(load_state(state_path))
     known_before = len(state["announced"])
@@ -163,22 +215,23 @@ def run(argv: list[str] | None = None) -> int:
     fresh = select_new(state, deals)
     log(f"scanned={len(deals)} already_announced={known_before} new={len(fresh)} live={args.live}")
 
-    if args.live and fresh and not is_valid_webhook_url(webhook):
-        log(f"{WEBHOOK_ENV} is missing or not a canonical Discord webhook URL")
+    sender = build_sender(channel, webhook, token)
+    if args.live and fresh and sender is None:
+        log(f"nothing to post to: set ${WEBHOOK_ENV} or ${CHANNEL_ENV} + ${TOKEN_ENV}")
         return EXIT_CONFIG
 
-    posted: list[Any] = []
-    if args.live:
+    if args.live and sender is not None:
         stamp = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
         for deal in fresh:
             try:
-                post(webhook, render(deal))
+                sender(render(deal))
             except Exception as exc:  # network, 4xx/5xx, DNS
-                log(f"post failed for app_id={deal.get('app_id')}: {exc}")
+                # Never echo the exception text of a delivery error: a webhook URL and the
+                # Authorization header both live in that request.
+                log(f"post failed for app_id={deal.get('app_id')}: {type(exc).__name__} {getattr(exc, 'code', '')}")
                 save_state(state_path, state)
                 return EXIT_SEND_FAILED
             state["announced"][str(deal.get("app_id"))] = {ANNOUNCED_AT: stamp, "title": deal.get("title", "")}
-            posted.append(deal)
         save_state(state_path, state)
         log(f"state written to {state_path} (announced={len(state['announced'])})")
 

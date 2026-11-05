@@ -123,12 +123,85 @@ class TestCollect:
         assert await watch.collect(("id",)) == []
 
 
+class TestDiscordHeaders:
+    """Discord's edge rejects the default urllib User-Agent with HTTP 403 (error 1010)."""
+
+    def capture(self, monkeypatch, status=204):
+        seen = []
+
+        class FakeResponse:
+            def __init__(self, code):
+                self.status = code
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        def fake_urlopen(request, timeout=None):
+            seen.append(request)
+            return FakeResponse(status)
+
+        monkeypatch.setattr(watch.urllib.request, "urlopen", fake_urlopen)
+        return seen
+
+    def test_bot_message_sends_a_user_agent_and_the_auth_header(self, monkeypatch):
+        seen = self.capture(monkeypatch, status=200)
+
+        watch.post_message("1567791963397165157", "bot-token", "hello")
+
+        request = seen[0]
+        assert request.headers["User-agent"] == watch.USER_AGENT
+        assert request.headers["Authorization"] == "Bot bot-token"
+        assert request.full_url.endswith("/channels/1567791963397165157/messages")
+        assert json.loads(request.data)["content"] == "hello"
+
+    def test_webhook_sends_a_user_agent(self, monkeypatch):
+        seen = self.capture(monkeypatch)
+
+        watch.post_webhook(VALID_WEBHOOK, "hello")
+
+        assert seen[0].headers["User-agent"] == watch.USER_AGENT
+
+
+class TestBuildSender:
+    def test_canonical_webhook_wins(self):
+        sender = watch.build_sender("123", VALID_WEBHOOK, "bot-token")
+
+        assert sender is not None
+
+    def test_bot_channel_used_when_no_webhook(self, monkeypatch):
+        calls = []
+        monkeypatch.setattr(watch, "post_message", lambda channel, token, text: calls.append((channel, token, text)))
+
+        sender = watch.build_sender("1567791963397165157", "", "bot-token")
+        assert sender is not None
+        sender("hello")
+
+        assert calls == [("1567791963397165157", "bot-token", "hello")]
+
+    def test_non_discord_webhook_is_not_a_sender(self, monkeypatch):
+        monkeypatch.delenv(watch.TOKEN_ENV, raising=False)
+
+        assert watch.build_sender("", "https://example.com/hook", "") is None
+
+    def test_channel_without_token_is_not_a_sender(self):
+        assert watch.build_sender("1567791963397165157", "", "") is None
+
+
 class TestRun:
+    @pytest.fixture(autouse=True)
+    def isolated_env(self, monkeypatch):
+        """No ambient webhook, channel or token may leak into these runs."""
+        for name in (watch.WEBHOOK_ENV, watch.CHANNEL_ENV, watch.TOKEN_ENV):
+            monkeypatch.delenv(name, raising=False)
+
     def test_dry_run_posts_nothing_and_writes_no_state(self, tmp_path, monkeypatch, capsys):
         install_deals(monkeypatch, [make_deal()])
         state_path = tmp_path / "state.json"
         calls = []
-        monkeypatch.setattr(watch, "post", lambda *args: calls.append(args))
+        monkeypatch.setattr(watch, "post_webhook", lambda *args: calls.append(args))
 
         code = watch.run(["--state", str(state_path)])
 
@@ -149,7 +222,7 @@ class TestRun:
         install_deals(monkeypatch, [make_deal()])
         state_path = tmp_path / "state.json"
         sent = []
-        monkeypatch.setattr(watch, "post", lambda url, text: sent.append((url, text)))
+        monkeypatch.setattr(watch, "post_webhook", lambda url, text: sent.append((url, text)))
 
         first = watch.run(["--live", "--state", str(state_path), "--webhook", VALID_WEBHOOK])
         second = watch.run(["--live", "--state", str(state_path), "--webhook", VALID_WEBHOOK])
@@ -162,21 +235,33 @@ class TestRun:
     def test_live_posts_every_distinct_app_id(self, tmp_path, monkeypatch):
         install_deals(monkeypatch, [make_deal(app_id="1"), make_deal(app_id="2")])
         sent = []
-        monkeypatch.setattr(watch, "post", lambda url, text: sent.append(text))
+        monkeypatch.setattr(watch, "post_webhook", lambda url, text: sent.append(text))
 
         watch.run(["--live", "--state", str(tmp_path / "state.json"), "--webhook", VALID_WEBHOOK])
 
         assert len(sent) == 2
 
-    def test_live_without_a_valid_webhook_refuses_to_post(self, tmp_path, monkeypatch):
+    def test_live_without_any_destination_refuses_to_post(self, tmp_path, monkeypatch):
         install_deals(monkeypatch, [make_deal()])
         sent = []
-        monkeypatch.setattr(watch, "post", lambda *args: sent.append(args))
+        monkeypatch.setattr(watch, "post_webhook", lambda *args: sent.append(args))
 
         code = watch.run(["--live", "--state", str(tmp_path / "state.json"), "--webhook", "https://example.com/hook"])
 
         assert code == watch.EXIT_CONFIG
         assert sent == []
+
+    def test_live_uses_the_bot_channel_when_given(self, tmp_path, monkeypatch, capsys):
+        install_deals(monkeypatch, [make_deal()])
+        calls = []
+        monkeypatch.setenv(watch.TOKEN_ENV, "secret-bot-token")
+        monkeypatch.setattr(watch, "post_message", lambda channel, token, text: calls.append((channel, token, text)))
+
+        code = watch.run(["--live", "--state", str(tmp_path / "state.json"), "--channel", "1567791963397165157"])
+
+        assert code == watch.EXIT_OK
+        assert [call[0] for call in calls] == ["1567791963397165157"]
+        assert "secret-bot-token" not in capsys.readouterr().err
 
     def test_live_failure_keeps_the_deal_for_the_next_tick(self, tmp_path, monkeypatch):
         install_deals(monkeypatch, [make_deal()])
@@ -185,7 +270,7 @@ class TestRun:
         def boom(url, text):
             raise RuntimeError("HTTP 500")
 
-        monkeypatch.setattr(watch, "post", boom)
+        monkeypatch.setattr(watch, "post_webhook", boom)
 
         code = watch.run(["--live", "--state", str(state_path), "--webhook", VALID_WEBHOOK])
 

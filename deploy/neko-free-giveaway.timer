@@ -1,0 +1,14 @@
+[Unit]
+Description=Poll Steam free-to-keep promotions every 30 minutes
+Documentation=https://github.com/sondero-ai/NekoDiscountDiscord
+
+[Timer]
+OnCalendar=*:0/30
+AccuracySec=1min
+RandomizedDelaySec=2min
+# No Persistent=true: a missed tick while the box is down is not worth a burst of
+# announcements on boot, and the daily push covers anything that was missed.
+Unit=neko-free-giveaway.service
+
+[Install]
+WantedBy=timers.target

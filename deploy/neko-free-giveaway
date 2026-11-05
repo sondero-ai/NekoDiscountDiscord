@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# One poll of the Steam free-to-keep (100%-off) watcher.
+# Driven by neko-free-giveaway.timer every 30 minutes; also runnable by hand:
+#   sudo systemctl start neko-free-giveaway.service
+#   /usr/local/bin/neko-free-giveaway            # dry run: prints, posts nothing
+set -uo pipefail
+
+cd /home/boxd/projects/neko-discount || exit 1
+exec .venv/bin/python -m tools.free_giveaway_watch "$@"

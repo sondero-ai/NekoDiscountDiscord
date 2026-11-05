@@ -67,6 +67,8 @@ tests/                   pytest suite + recorded API fixtures
 tools/                   dump_commands.py, baseline_commands.json, update_store_golden.py,
                          probe_steam_source.py (re-measure the Steam deal sources),
                          free_giveaway_watch.py (free-to-keep watcher, dry run by default)
+deploy/                  neko-discount.service, neko-free-giveaway.service + .timer,
+                         neko-free-giveaway (wrapper installed as /usr/local/bin/)
 docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
                          REFACTOR_BLUEPRINT, STEAM_SOURCE_BLUEPRINT
 ```
@@ -136,6 +138,10 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
 - A Steam row is a giveaway only when the `maxprice=free` search returns it **with** a discount
   block: a zero price without one is free-to-play (Dota 2, CS2), not a 100%-off promo.
   `is_free_deal` accepts `Rp 0` / `IDR 0` / `$0.00` prices.
+- The free-to-keep watcher (`tools/free_giveaway_watch.py`, `neko-free-giveaway.timer`, every 30
+  minutes) announces new giveaways in `#promoneko` as NekoDiscount and records their app id in
+  `data/free_giveaway_state.json`. Any hand-rolled Discord REST call must send a real `User-Agent`:
+  the API edge answers HTTP 403 `error code: 1010` to `Python-urllib/3.x`.
 - A game is free only when Epic reports `discountPercentage == 0` or `discountPrice == 0`;
   a 100%-off label on a paid promotion is a discount, not a giveaway.
 - `MIN_DISCOUNT` (operator-set, default 50) filters `/cek`, `/toko` and the genre listing;

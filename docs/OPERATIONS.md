@@ -94,33 +94,48 @@ sudo systemctl disable --now gh-ci-watch.timer   # stop watching
 `gh` must be authenticated as an account with the `workflow` scope, otherwise a
 re-dispatch is rejected: `gh auth refresh -h github.com -s workflow`.
 
-## Free-to-keep watcher (not scheduled yet)
+## Free-to-keep watcher
 
 `tools/free_giveaway_watch.py` polls the Steam `specials=1&maxprice=free` search for the
 `id` and `us` regions and reports every 100%-off promotion once. One process run is one
-poll; it is meant for a scheduled job (Hermes cron script job, or a systemd timer).
+poll; `neko-free-giveaway.timer` runs it **every 30 minutes** (systemd, `OnCalendar=*:0/30`,
+`AccuracySec=1min`, `RandomizedDelaySec=2min`).
+
+- `neko-free-giveaway.service` — `Type=oneshot`, `User=boxd`, `TZ=Asia/Jakarta`,
+  `NEKO_DATA_DIR` pinned, `EnvironmentFile=/home/boxd/projects/neko-discount/.env` (the bot
+  token, mode 600 — never printed, never in the journal), wrapper
+  `/usr/local/bin/neko-free-giveaway`, `ExecStart=/usr/local/bin/neko-free-giveaway --live`.
+- Target channel is pinned in the unit (`FREE_GIVEAWAY_CHANNEL=1567791963397165157`,
+  `#promoneko`) and the message is posted **as NekoDiscount**, so it sits with the daily
+  push. Set `FREE_GIVEAWAY_WEBHOOK` instead to post through a webhook.
+- State: `data/free_giveaway_state.json` (`NEKO_DATA_DIR`), keyed by Steam app id, pruned
+  after 120 days, replaced atomically. A dry run never touches it, so a dry run cannot
+  swallow a giveaway the live run should announce.
+- Exit codes: `0` ok, `2` `--live` with no destination (no valid webhook, no channel+token),
+  `3` a post failed — the state is rewritten without that app id, so the next tick retries.
+- Delivery is HTTP only; there is no gateway connection, so the unit finishes in about a
+  second and holds no memory between runs.
 
 ```bash
-cd /home/boxd/projects/neko-discount
-.venv/bin/python -m tools.free_giveaway_watch --json            # dry run (default): prints, writes nothing
-FREE_GIVEAWAY_WEBHOOK=<discord webhook url> \
-  .venv/bin/python -m tools.free_giveaway_watch --live          # posts and records the state
+# install / refresh (unit files live in deploy/)
+sudo install -m 755 deploy/neko-free-giveaway /usr/local/bin/neko-free-giveaway
+sudo install -m 644 deploy/neko-free-giveaway.service deploy/neko-free-giveaway.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now neko-free-giveaway.timer
+
+systemctl list-timers neko-free-giveaway.timer
+sudo systemctl start neko-free-giveaway.service          # one live tick now
+journalctl -u neko-free-giveaway.service -n 20 -o cat
+sudo systemctl disable --now neko-free-giveaway.timer    # stop the schedule
+/home/boxd/projects/neko-discount/.venv/bin/python -m tools.free_giveaway_watch --json   # dry run
 ```
 
-- State: `$NEKO_DATA_DIR/free_giveaway_state.json` (`data/` by default), keyed by Steam app
-  id, pruned after 120 days, replaced atomically. A dry run never touches it, so a dry run
-  cannot swallow a giveaway the live run should announce.
-- Exit codes: `0` ok, `2` `--live` without a valid Discord webhook URL, `3` a post failed
-  (the state is rewritten without that app id, so the next tick retries it).
-- `--region` (repeatable), `--state` and `--webhook` override the defaults;
-  `tests/test_free_giveaway_watch.py` drives every branch without network or Discord.
-- Trade-off: the search page is ordered by discount and only lists a handful of rows per
-  region, so a giveaway that opens and closes inside one polling interval can be missed.
-  The daily push remains the backstop.
+**Discord REST gotcha:** the API's edge answers HTTP 403 `error code: 1010` to urllib's
+default `Python-urllib/3.x` User-Agent. Any hand-rolled REST call (webhook or bot token)
+must send a real `User-Agent`; the module does, and `tests/test_free_giveaway_watch.py`
+pins it.
 
-Status: **implemented, not scheduled** — verified end to end against a local capture
-server (one post for `app_id 4693960`, a second run posts nothing); the live Discord
-webhook and the cadence need the operator's go-ahead.
+Trade-off: the search page only lists a handful of rows per region, so a giveaway that opens
+and closes inside two ticks (30 minutes) can be missed. The daily push remains the backstop.
 
 ## Log events worth grepping
 

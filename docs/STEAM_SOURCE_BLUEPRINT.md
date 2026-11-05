@@ -380,24 +380,31 @@ over `src/ tests/ tools/` returns nothing; `make check` = 684 passed; command tr
 **Why:** a 100%-off window can open and close between two daily pushes at 09:00 WIB. The daily
 push is the wrong instrument for it.
 
-**Status:** implemented, **not scheduled**. `tools/free_giveaway_watch.py` polls
-`specials=1&maxprice=free` for both regions, dedupes by app id against
-`$NEKO_DATA_DIR/free_giveaway_state.json` (atomic write, 120-day prune), and posts to
-`$FREE_GIVEAWAY_WEBHOOK` only with `--live`. A dry run prints and writes nothing, so it cannot
-swallow a giveaway the live run should announce. Verified end to end without Discord: a local
-capture server received exactly one payload for `app_id 4693960` (the live hit), the state recorded
-it, and the immediate second run posted nothing. Tests: `tests/test_free_giveaway_watch.py`
-(20 cases, no network). The operator still decides the cadence (15 min proposed) and the target
-channel; until then it runs as a dry run only.
+**Status:** live. `tools/free_giveaway_watch.py` polls `specials=1&maxprice=free` for both regions,
+dedupes by app id against `$NEKO_DATA_DIR/free_giveaway_state.json` (atomic write, 120-day prune),
+and posts as **NekoDiscount** into `#promoneko` (`FREE_GIVEAWAY_CHANNEL`) through the bot REST API;
+a canonical `FREE_GIVEAWAY_WEBHOOK` takes precedence when set. `neko-free-giveaway.timer` runs the
+unit every 30 minutes (`OnCalendar=*:0/30`). A dry run prints and writes nothing, so it cannot
+swallow a giveaway. Verified live on 2026-11-05: tick 1 posted `app_id 4693960` (message
+`1567810142609739816` in `#promoneko`, author NekoDiscount), state recorded it, tick 2 logged
+`new=0` and posted nothing. Gotcha found on the way: Discord's edge answers HTTP 403
+`error code: 1010` to urllib's default User-Agent, so the module sends a real one. Tests:
+`tests/test_free_giveaway_watch.py` (27 cases, no network).
 
-**Changes:** a Hermes cron job (or a systemd timer, operator's choice) running every 15 minutes,
-calling a small entry point that runs only the `specials=1&maxprice=free` query and posts a deal
-only when the app id was not already announced — state in `data/` (same pattern as the CI watcher's
-state file). Never re-posts the same giveaway.
+**Changes:** a systemd timer (`neko-free-giveaway.timer`, `OnCalendar=*:0/30`, 30 minutes — the
+15-minute draft was loosened because Steam giveaways last days) calling a small entry point that runs
+only the `specials=1&maxprice=free` query and posts a deal only when the app id was not already
+announced — state in `data/` (same pattern as the CI watcher's state file). Never re-posts the same
+giveaway.
 
 **Acceptance:** dry-run against the current single hit (app id `4693960`) posts once, a second run
-posts nothing; no LLM involved (`no_agent` script job); failure notices routed away from the promo
-channel.
+posts nothing; no LLM involved (a plain systemd oneshot, not a Hermes agent job); a failed post never
+lands in the promo channel — it exits `3`, is logged to journald with the app id, and the next tick
+retries because that app id was not recorded. **Met:** tick 1 posted, tick 2 was silent.
+
+Note: `neko-discount-alert.service` hardcodes `SERVICE=neko-discount`, so this unit deliberately has
+no `OnFailure=` hook — wiring it would report the wrong service. Failure visibility is the journal
+plus the automatic retry.
 
 **Effort:** 1.5 h.
 
@@ -468,7 +475,7 @@ separate blueprint section.
 | 7 | P1-2 tier ordering + display | done — ordering, cap and the embed tier line live (700 tests green) |
 | 8 | P1-3 tripwires | done — new log events documented, healthcheck green on the search path |
 | 9 | P1-4 SteamSpy removal | done — no `steamspy` references, 684 tests green, command tree identical |
-| 10 | P2-1 free-to-keep watcher | built + verified on a capture server, dry run only, schedule pending |
+| 10 | P2-1 free-to-keep watcher | done — `neko-free-giveaway.timer` every 30 min, 1 live post confirmed in #promoneko |
 
 After every gate: `make check` → `sudo systemctl restart neko-discount` → `journalctl -u
 neko-discount -n 50` → smoke `/status`, `/cek`, `/gratis` → confirm a scan line in the journal.

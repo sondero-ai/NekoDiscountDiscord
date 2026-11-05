@@ -45,10 +45,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tools/free_giveaway_watch.py` — polls Steam's `specials=1&maxprice=free` search for `id` and
   `us`, dedupes by app id in `data/free_giveaway_state.json` (atomic write, 120-day prune) and
   announces each 100%-off promotion once. Dry run by default (prints, writes nothing); `--live`
-  posts to `$FREE_GIVEAWAY_WEBHOOK`. Verified against a local capture server: run 1 posts the live
-  giveaway `app_id 4693960`, run 2 posts nothing. Not scheduled yet.
-- `tests/test_free_giveaway_watch.py` — 20 cases covering state loading, pruning, dedupe across
-  regions, dry-run purity, webhook validation, and the retry-on-failure state.
+  posts as NekoDiscount into `#promoneko`, or through `$FREE_GIVEAWAY_WEBHOOK` when that is set.
+  Installed as `neko-free-giveaway.service` + `neko-free-giveaway.timer` (every 30 minutes).
+- **Discord REST needs a real `User-Agent`.** The API edge answers HTTP 403 `error code: 1010` to
+  `Python-urllib/3.x`, so the watcher's HTTP calls send a `DiscordBot (...)` one — the first live
+  tick failed until it did.
+- `tests/test_free_giveaway_watch.py` — 27 cases covering state loading, pruning, dedupe across
+  regions, dry-run purity, delivery selection, the User-Agent header, and the retry-on-failure
+  state.
 - `tests/fixtures/steam_search_*.json` — recorded search payloads for `id`/`us`
   (`Discount_DESC`, `Reviews_DESC`, `maxprice=free`) plus `steam_free_*` and
   `steam_featured_*` scenarios in the golden baseline.
