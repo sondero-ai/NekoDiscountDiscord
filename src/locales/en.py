@@ -114,6 +114,8 @@ MESSAGES = {
     "field.parameters": "Parameters",
     "field.notes": "Notes",
     "field.info": "Info",
+    "field.tier": "Tier",
+    "field.reviews": "reviews",
     # ============================================
     # EMBED FOOTERS
     # ============================================

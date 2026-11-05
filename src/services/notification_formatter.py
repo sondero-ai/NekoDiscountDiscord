@@ -21,6 +21,41 @@ def _field(key: str, lang: str, value: Any, emoji: str) -> str:
     return f"> {emoji} **{get_message(f'field.{key}', lang)}**: {value}\n"
 
 
+def compact_review_count(count: int) -> str:
+    """Render a review count the way Steam does: ``950``, ``2.5k``, ``123k``, ``1.2M``."""
+    if count >= 1_000_000:
+        return f"{count / 1_000_000:.1f}M".replace(".0M", "M")
+    if count >= 100_000:
+        return f"{round(count / 1000)}k"
+    if count >= 1_000:
+        return f"{count / 1000:.1f}k".replace(".0k", "k")
+    return str(count)
+
+
+def format_tier_line(deal: dict[str, Any] | Deal, lang: str) -> str:
+    """`⭐ **Tier**: A · 123k reviews`, or ``""`` when the store reports no review data.
+
+    Only Steam rows carry ``tier``/``review_count``; GOG, Epic and giveaway rows get
+    an empty string so their output stays byte-identical to before the tier gate.
+    """
+    tier = _deal_value(deal, "tier")
+    if not tier:
+        return ""
+
+    line = f"> ⭐ **{get_message('field.tier', lang)}**: {tier}"
+    review_count = int(_deal_value(deal, "review_count") or 0)
+    if review_count:
+        line += f" · {compact_review_count(review_count)} {get_message('field.reviews', lang)}"
+    return line
+
+
+def _deal_value(deal: dict[str, Any] | Deal, key: str, default: Any = None) -> Any:
+    """Read a field from either a deal dict or a ``Deal`` (which lacks the Steam-only ones)."""
+    if isinstance(deal, Deal):
+        return getattr(deal, key, default)
+    return deal.get(key, default)
+
+
 def normalize_deal(deal: dict[str, Any] | Deal, lang: str) -> dict[str, Any]:
     """Read a deal into plain values, accepting both dicts and ``Deal`` objects."""
     if isinstance(deal, Deal):

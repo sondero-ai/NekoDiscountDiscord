@@ -115,6 +115,8 @@ MESSAGES = {
     "field.parameters": "Parameter",
     "field.notes": "Catatan",
     "field.info": "Info",
+    "field.tier": "Tier",
+    "field.reviews": "ulasan",
     # ============================================
     # EMBED FOOTERS (Footer Embed)
     # ============================================

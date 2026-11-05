@@ -11,6 +11,7 @@ from tests.support import FakeBot, FakeChannel, FakeGuild, FakeInteraction, Fake
 scheduler_module = importlib.import_module("src.services.scheduler")
 pagination_module = importlib.import_module("src.ui.pagination")
 config_module = importlib.import_module("src.utils.config_manager")
+deal_filters_module = importlib.import_module("src.services.deal_filters")
 
 
 class TestPaginationView:
@@ -120,6 +121,39 @@ class TestSendDailyUpdateToChannel:
 
         embed = channel.sent[0]["kwargs"]["embed"]
         assert [field.name[0] for field in embed.fields] == ["🌟", "🎲", "🎮"]
+
+    async def test_tier_suffix_and_order_for_mixed_batch(self):
+        channel = FakeChannel()
+        deals = deal_filters_module.sort_by_tier_then_discount(
+            [
+                make_deal(title="Unknown 94%", discount_percent=94, tier="C", review_count=600),
+                make_deal(title="Borderlands 2", discount_percent=90, tier="S", review_count=123_456),
+                make_deal(title="Dying Light", discount_percent=85, tier="A", review_count=12_500),
+            ]
+        )
+
+        await scheduler_module.send_daily_update_to_channel(channel, deals, "id", "id")
+
+        embed = channel.sent[0]["kwargs"]["embed"]
+        assert [field.name.split(" ", 1)[1] for field in embed.fields] == [
+            "Borderlands 2",
+            "Dying Light",
+            "Unknown 94%",
+        ]
+        assert "> ⭐ **Tier**: S · 123k ulasan" in embed.fields[0].value
+        assert "> ⭐ **Tier**: A · 12.5k ulasan" in embed.fields[1].value
+        assert "> ⭐ **Tier**: C · 600 ulasan" in embed.fields[2].value
+
+    async def test_stores_without_review_data_keep_the_old_layout(self):
+        channel = FakeChannel()
+        deals = [make_deal(title="GOG Game", store="GOG"), make_deal(title="Epic Game", store="Epic Games")]
+
+        await scheduler_module.send_daily_update_to_channel(channel, deals, "us", "en")
+
+        embed = channel.sent[0]["kwargs"]["embed"]
+        for field in embed.fields:
+            assert "Tier" not in field.value
+            assert field.value.count("\n") == 1  # price line + discount line, nothing else
 
     async def test_empty_deals_send_nothing(self):
         channel = FakeChannel()

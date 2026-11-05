@@ -25,6 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `is_free=True`, `discount_percent=100`, `price="Gratis!"`. `is_free_deal` now recognises a
   zero price in the local currency (`Rp 0`, `Rp0`, `IDR 0`), not just `$0`.
 
+- **The daily push shows the Steam tier.** `format_tier_line` appends
+  `> ⭐ **Tier**: A · 12.5k reviews` to Steam entries (review counts abbreviated;
+  `field.tier` / `field.reviews` localized in `en` and `id`). Rows without review data
+  produce no line, so the GOG/Epic/giveaway layout is unchanged. Verified against live
+  data: `region=id` top field `Rust — S · 534k ulasan`, `region=us` top field
+  `Borderlands 2 — S · 123k ulasan`; `make check` = 700 passed.
+
 ### Removed
 - **SteamSpy transport.** Unused `SteamClient._fetch_steamspy_deals`, the `endpoint=` parameter on
   `fetch_deals` / `fetch_steam_deals`, `steam_endpoint` in the pipeline, the `SteamSpyAPI` dataclass

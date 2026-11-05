@@ -1,7 +1,7 @@
 # Steam Source Blueprint — NekoDiscount Bot
 
-Status: in progress — P0-1…P0-4 shipped, P1-1/P1-2 applied with the proposed defaults, P1-3 partly
-(log events yes, healthcheck probe still on the featured endpoint), P1-4 pending
+Status: in progress — P0-1…P0-4 shipped, P1-1/P1-2/P1-3/P1-4 done, P2 (free-to-keep watcher, cadence) open
+The healthcheck Steam probe still hits the featured endpoint (P1-3 note).
 Baseline: `main` @ `7d549e8`, 673 tests collected, service `neko-discount` active
 Owner: Sondero · Author: Kukuru
 
@@ -314,9 +314,13 @@ current live set: the tier-A rows in §1 all survive (lowest listed review count
 
 **Status:** ordering done (`sort_by_tier_then_discount`, tier first, discount second; rows without
 tier data rank with `B` so GOG/Epic are not pushed below the Steam long tail). The Steam cap
-(`STEAM_MAX_ROWS = 20`) landed with it. **Embed display is not done** — the tier is not shown in
-the message yet, so member-facing output is byte-identical to before; that part needs the
-`src/ui/` + `src/locales/` change and the operator's go-ahead on the suffix format.
+(`STEAM_MAX_ROWS = 20`) landed with it. **Embed display is done** via
+`notification_formatter.format_tier_line`: Steam entries in the daily push now carry
+`> ⭐ **Tier**: A · 12.5k reviews` (`field.tier` / `field.reviews` localized, counts abbreviated by
+`compact_review_count`). It lives in `src/services/notification_formatter.py` + `src/locales/` —
+there is no `src/ui/` embed for the daily push, the layout is inline in
+`scheduler.send_daily_update_to_channel`. Stores without review data get no line, so `/cek`,
+`/status` and the other embeds are untouched.
 
 **Changes:** `scheduler.send_daily_update` sorts by `(tier_rank, discount_percent)` where
 `tier_rank` is `S=0 … C=3`; `src/ui/` embed shows the tier and review count as a suffix
@@ -433,7 +437,7 @@ separate blueprint section.
 | 4 | P0-3 pricing | done — `id`/`us` price tests green, Epic/GOG golden unchanged |
 | 5 | P0-4 fixtures + cache purge | done — `make check` 688 passed, golden `--check` current, cache already empty |
 | 6 | P1-1 quality gate | done — filter unit tests green, other stores untouched |
-| 7 | P1-2 tier ordering | ordering + cap done, embed suffix still open |
+| 7 | P1-2 tier ordering + display | done — ordering, cap and the embed tier line live (700 tests green) |
 | 8 | P1-3 tripwires | done — new log events documented, healthcheck green on the search path |
 | 9 | P1-4 SteamSpy removal | done — no `steamspy` references, 684 tests green, command tree identical |
 | 10 | P2-* | not started |

@@ -174,6 +174,12 @@ giveaway) and `sort_by_tier_then_discount` (tier first, discount second). Steam 
 capped at `STEAM_MAX_ROWS = 20` per multi-store result, because it enumerates its
 whole discounted catalogue while GOG and Epic list one page.
 
+The daily push shows the tier: `notification_formatter.format_tier_line` renders
+`> ⭐ **Tier**: A · 12.5k reviews` (labels `field.tier` / `field.reviews`, both
+localized; counts abbreviated by `compact_review_count`). It returns an empty string
+for rows without review data, so GOG, Epic and giveaway entries keep their old
+two-line layout byte for byte.
+
 ## Failure model
 
 - Every API client catches its own exceptions and returns `[]` — one dead store

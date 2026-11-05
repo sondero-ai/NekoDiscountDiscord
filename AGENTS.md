@@ -127,6 +127,9 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
   (S ≥100k reviews, A ≥10k, B ≥1k, C below; a negative label demotes one step).
   `deal_pipeline` drops tier-C and sub-500-review Steam rows (`apply_quality_filter`), orders by
   tier then discount, and caps Steam at `STEAM_MAX_ROWS = 20` so it cannot bury GOG and Epic.
+  The daily push renders the tier through `notification_formatter.format_tier_line`
+  (`> ⭐ **Tier**: A · 12.5k reviews`); rows without review data get no line, so GOG/Epic
+  output stays unchanged.
   Rationale and measurements: `docs/STEAM_SOURCE_BLUEPRINT.md`; re-measure with
   `python tools/probe_steam_source.py --region id`.
 - A Steam row is a giveaway only when the `maxprice=free` search returns it **with** a discount

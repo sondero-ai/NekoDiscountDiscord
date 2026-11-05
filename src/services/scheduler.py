@@ -5,6 +5,7 @@ import discord
 
 from src.services.cache import deal_cache
 from src.services.deal_pipeline import fetch_deals
+from src.services.notification_formatter import format_tier_line
 from src.utils.config_manager import config_manager
 from src.utils.discord_webhook import webhook_manager
 from src.utils.logger import logger
@@ -200,10 +201,17 @@ async def send_daily_update_to_channel(
                 "🎯" if store == "Steam" else "🌟" if store == "Epic Games" else "🎲" if store == "GOG" else "🎮"
             )
 
+            tier_line = format_tier_line(deal, language)
+            value = (
+                f"💰 **{'Harga' if language == 'id' else 'Price'}:** {deal.get('price', 'Unknown')}\n"
+                f"🔥 **{'Diskon' if language == 'id' else 'Discount'}:** {deal.get('discount_percent', 0)}%"
+            )
+            if tier_line:
+                value += f"\n{tier_line}"
+
             embed.add_field(
                 name=f"{store_emoji} {deal.get('title', 'Unknown')}",
-                value=f"💰 **{'Harga' if language == 'id' else 'Price'}:** {deal.get('price', 'Unknown')}\n"
-                f"🔥 **{'Diskon' if language == 'id' else 'Discount'}:** {deal.get('discount_percent', 0)}%",
+                value=value,
                 inline=False,
             )
 
