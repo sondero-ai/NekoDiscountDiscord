@@ -153,6 +153,10 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
   (`services/notification_state.py`, written atomically, loaded at construction). In-memory
   dedupe means a deploy re-announces everything: the notification check loop runs immediately at
   startup, so six restarts produced six identical pings before this rule existed.
+- Store clients return data, never display text: dates go out as ISO (`free_until`,
+  `promo_until`) and `notification_formatter` builds the sentence in the reader's language. A
+  localized string inside `src/api/` is a bug (Epic used to emit `Gratis sampai 5 Nov 2026` to
+  English readers).
 - Message rows are built by `notification_formatter.deal_row` and nothing else: `/cek`, the
   daily push and the notification embeds all call it, so a new surface must not hand-roll a
   second layout. Placeholders (`Tidak ada info`, `Unknown`) are dropped, never printed.

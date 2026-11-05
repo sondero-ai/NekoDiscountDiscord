@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+- **The Epic giveaway window is localized at render time.** `EpicClient` used to emit the
+  sentence `Gratis sampai 18 Nov 2026` inside the deal, so English readers saw Indonesian, and the
+  date format was fixed at `%d %b %Y`. The client now reports the promo window as data
+  (`free_until` / `promo_until`, ISO dates) and `notification_formatter.format_duration` builds
+  the line on the way out: `Free until Nov 5, 2026` for `en`, `Gratis sampai 5 Nov 2026` for `id`,
+  month names from a table rather than `strftime` (the process locale is C).
 - **Steam deals come from the store search, not the featured carousel.**
   `SteamClient` now queries `store.steampowered.com/search/results/?specials=1` for both
   `sort_by=Discount_DESC` and `sort_by=Reviews_DESC`, merges them round-robin (deduped by

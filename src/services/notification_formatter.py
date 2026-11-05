@@ -112,6 +112,42 @@ def format_quality_line(deal: dict[str, Any] | Deal, lang: str) -> str:
     return line
 
 
+#: Month abbreviations per language. Not strftime: the process locale is C, so a month name
+#: would always come out English.
+_MONTHS = {
+    "en": ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
+    "id": ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"),
+}
+
+
+def format_date(value: Any, lang: str) -> str:
+    """Render an ISO date the way the language writes it (``18 Nov 2026`` / ``Nov 18, 2026``)."""
+    text = str(value or "")
+    try:
+        moment = datetime.date.fromisoformat(text[:10])
+    except ValueError:
+        return text
+    months = _MONTHS.get(lang, _MONTHS["en"])
+    month = months[moment.month - 1]
+    if lang == "id":
+        return f"{moment.day} {month} {moment.year}"
+    return f"{month} {moment.day}, {moment.year}"
+
+
+def format_duration(deal: dict[str, Any] | Deal, lang: str) -> str:
+    """Localized duration for a row: a promo end date when the store reports one, else its text.
+
+    Clients hand over ``free_until`` / ``promo_until`` as ISO dates precisely so the sentence is
+    built here, in the reader's language, instead of in the store's.
+    """
+    if _deal_value(deal, "is_free") and _deal_value(deal, "free_until"):
+        return get_message("field.free_until", lang, date=format_date(_deal_value(deal, "free_until"), lang))
+    if _deal_value(deal, "promo_until"):
+        return get_message("field.promo_until", lang, date=format_date(_deal_value(deal, "promo_until"), lang))
+    text = str(_deal_value(deal, "duration", "") or "")
+    return "" if is_placeholder(text) else text
+
+
 def deal_row(
     deal: dict[str, Any] | Deal,
     lang: str,
@@ -144,8 +180,9 @@ def deal_row(
         details.append(quality)
     if show_genres and not is_placeholder(_deal_value(deal, "genres", "")):
         details.append(f"🏷️ {_deal_value(deal, 'genres')}")
-    if show_duration and not is_placeholder(_deal_value(deal, "duration", "")):
-        details.append(f"{Emojis.DURATION} {_deal_value(deal, 'duration')}")
+    duration = format_duration(deal, lang)
+    if show_duration and duration:
+        details.append(f"{Emojis.DURATION} {duration}")
 
     value = f"> {first}"
     if details:
@@ -196,11 +233,7 @@ def free_games_embed(free_games: Sequence[dict[str, Any] | Deal], lang: str) -> 
 
     for game in free_games[:10]:
         normalized = normalize_deal(game, lang)
-        duration = (
-            normalized["duration"]
-            if not is_placeholder(normalized["duration"])
-            else get_message("misc.limited_time", lang)
-        )
+        duration = format_duration(game, lang) or get_message("misc.limited_time", lang)
 
         _, value = deal_row(game, lang, show_genres=False, show_duration=False)
         value += f"\n> {Emojis.DURATION} {duration}"

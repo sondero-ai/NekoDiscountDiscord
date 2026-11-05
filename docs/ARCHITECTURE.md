@@ -86,6 +86,14 @@ Every writable file goes through `src/config/paths.py`:
 data_file("config.json")  ->  $NEKO_DATA_DIR/config.json  (default: <project>/data/config.json)
 ```
 
+### Store clients emit data, not sentences
+
+A client never builds text a user reads. Epic reports a promo end date, so the deal carries
+`free_until` / `promo_until` as ISO dates and the row builds the sentence at render time, in the
+reader's language (`notification_formatter.format_duration` / `format_date`, month names from a
+table because the process locale is C). The same applies to genres, prices and tiers: anything
+already worded by a store belongs to that store's language, not to the operator's.
+
 ### Price history and the all-time low
 
 `data/price_history.json` is `{region: {store: {title: [point, ...]}}}`; one point per game per

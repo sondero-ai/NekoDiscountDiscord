@@ -416,13 +416,17 @@ class TestFetchEpicDeals:
         assert free_deal["discount_percent"] == 100
         assert free_deal["genres"] == "Action"
         assert free_deal["is_free"] is True
-        assert free_deal["duration"] == "Gratis sampai 10 Nov 2026"
+        # The end date is data; the sentence is built at render time, in the reader's language.
+        assert free_deal["free_until"] == "2026-11-10"
+        assert free_deal["promo_until"] is None
+        assert free_deal["duration"] == ""
 
         # A running sale is also a promo block, but it is not free
         sale = deals[1]
         assert sale["is_free"] is False
         assert sale["price"] == "Diskon 40% - $14.99"
-        assert sale["duration"] == "Promo sampai 10 Nov 2026"
+        assert sale["free_until"] is None
+        assert sale["promo_until"] == "2026-11-10"
 
         assert deals[2]["discount_percent"] == 50
 

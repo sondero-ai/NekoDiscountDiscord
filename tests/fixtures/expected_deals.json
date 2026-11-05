@@ -2,22 +2,24 @@
   "epic_free_id": [
     {
       "discount_percent": 40,
-      "duration": "Promo sampai 10 Nov 2026",
+      "duration": "",
       "free_until": null,
       "genres": "Unknown",
       "is_free": false,
       "price": "Diskon 40% - Rp224.850",
+      "promo_until": "2026-11-10",
       "store": "Epic Games",
       "thumbnail": "https://cdn1.epicgames.com/offer/ca3a9d16d131478c97fd56c138a6511a/EGS_LISATheDefinitiveEdition_DingalingProductions_Bundles_S2_1200x1600-4a9b4fc6e06e8aff136c1a3cf18292ae",
       "title": "LISA: The Definitive Edition"
     },
     {
       "discount_percent": 100,
-      "duration": "Gratis sampai 05 Nov 2026",
+      "duration": "",
       "free_until": "2026-11-05",
       "genres": "Unknown",
       "is_free": true,
       "price": "Gratis!",
+      "promo_until": null,
       "store": "Epic Games",
       "thumbnail": "https://cdn1.epicgames.com/spt-assets/9ab7eaaeb2f041969b350955b789f0f7/sorry-were-closed-1orqh.png",
       "title": "Sorry We're Closed"
@@ -26,22 +28,24 @@
   "epic_free_us": [
     {
       "discount_percent": 40,
-      "duration": "Promo sampai 10 Nov 2026",
+      "duration": "",
       "free_until": null,
       "genres": "Unknown",
       "is_free": false,
       "price": "Diskon 40% - $14.99",
+      "promo_until": "2026-11-10",
       "store": "Epic Games",
       "thumbnail": "https://cdn1.epicgames.com/offer/ca3a9d16d131478c97fd56c138a6511a/EGS_LISATheDefinitiveEdition_DingalingProductions_Bundles_S2_1200x1600-4a9b4fc6e06e8aff136c1a3cf18292ae",
       "title": "LISA: The Definitive Edition"
     },
     {
       "discount_percent": 100,
-      "duration": "Gratis sampai 05 Nov 2026",
+      "duration": "",
       "free_until": "2026-11-05",
       "genres": "Unknown",
       "is_free": true,
       "price": "Gratis!",
+      "promo_until": null,
       "store": "Epic Games",
       "thumbnail": "https://cdn1.epicgames.com/spt-assets/9ab7eaaeb2f041969b350955b789f0f7/sorry-were-closed-1orqh.png",
       "title": "Sorry We're Closed"
@@ -962,11 +966,12 @@
     },
     {
       "discount_percent": 100,
-      "duration": "Gratis sampai 05 Nov 2026",
+      "duration": "Tidak ada info",
       "free_until": "2026-11-05",
       "genres": "Unknown",
       "is_free": true,
       "price": "Gratis!",
+      "promo_until": null,
       "store": "Epic Games",
       "store_color": [
         66,
@@ -1527,11 +1532,12 @@
     },
     {
       "discount_percent": 40,
-      "duration": "Promo sampai 10 Nov 2026",
+      "duration": "Tidak ada info",
       "free_until": null,
       "genres": "Unknown",
       "is_free": false,
       "price": "Diskon 40% - Rp224.850",
+      "promo_until": "2026-11-10",
       "store": "Epic Games",
       "store_color": [
         66,
@@ -1976,11 +1982,12 @@
     },
     {
       "discount_percent": 100,
-      "duration": "Gratis sampai 05 Nov 2026",
+      "duration": "Tidak ada info",
       "free_until": "2026-11-05",
       "genres": "Unknown",
       "is_free": true,
       "price": "Gratis!",
+      "promo_until": null,
       "store": "Epic Games",
       "store_color": [
         66,
@@ -2562,11 +2569,12 @@
     },
     {
       "discount_percent": 40,
-      "duration": "Promo sampai 10 Nov 2026",
+      "duration": "Tidak ada info",
       "free_until": null,
       "genres": "Unknown",
       "is_free": false,
       "price": "Diskon 40% - $14.99",
+      "promo_until": "2026-11-10",
       "store": "Epic Games",
       "store_color": [
         66,

@@ -6,23 +6,12 @@ Epic Games Store API to fetch free games and promotions, plus the promotion
 classifier used to tell a live giveaway from a running sale.
 """
 
-from datetime import datetime
 from typing import Any
 
 from src.api.base_client import BaseAPIClient
 from src.api.errors import StoreSchemaChanged
 from src.constants.api_endpoints import EpicAPI
 from src.utils.logger import log_event, logger
-
-
-def format_iso_date(iso_date: str | None) -> str:
-    """Render an ISO date (YYYY-MM-DD) as ``18 Nov 2026``; pass anything else through."""
-    if not iso_date:
-        return ""
-    try:
-        return datetime.strptime(iso_date, "%Y-%m-%d").strftime("%d %b %Y")
-    except (TypeError, ValueError):
-        return iso_date
 
 
 def _first_offer(offer_groups: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -156,12 +145,7 @@ class EpicClient(BaseAPIClient):
         if not is_discounted:
             return None
 
-        duration = ""
-        if promo_end:
-            if price_info == "Gratis!":
-                duration = f"Gratis sampai {format_iso_date(promo_end)}"
-            elif promo_status == "discount":
-                duration = f"Promo sampai {format_iso_date(promo_end)}"
+        is_free = price_info == "Gratis!"
 
         return {
             "title": title,
@@ -170,9 +154,12 @@ class EpicClient(BaseAPIClient):
             "thumbnail": self._get_thumbnail(game),
             "genres": self._get_genres(game),
             "discount_percent": discount_percent,
-            "is_free": price_info == "Gratis!",
-            "free_until": promo_end if price_info == "Gratis!" else None,
-            "duration": duration,
+            "is_free": is_free,
+            # The end date is data; the sentence ("Free until 18 Nov 2026" vs "Gratis sampai
+            # 18 Nov 2026") is built at render time in the reader's language.
+            "free_until": promo_end if is_free else None,
+            "promo_until": promo_end if (promo_end and not is_free and promo_status == "discount") else None,
+            "duration": "",
         }
 
     def _get_price_info(

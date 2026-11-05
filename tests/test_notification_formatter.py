@@ -130,18 +130,43 @@ class TestDealRow:
         assert name == "**Bare**"
         assert value == "> 💰 **$4.99** · 🎮 Steam"
 
-    def test_giveaway_row_carries_its_window(self):
+    def test_giveaway_row_carries_its_window_in_the_readers_language(self):
         deal = {
             "title": "Sorry We're Closed",
             "store": "Epic Games",
             "price": "Gratis!",
             "is_free": True,
-            "duration": "Gratis sampai 05 Nov 2026",
+            "free_until": "2026-11-05",
+            "duration": "",
         }
+
+        _, indonesian = deal_row(deal, "id")
+        _, english = deal_row(deal, "en")
+
+        assert indonesian == "> 🎁 **Gratis** · 🌟 Epic Games\n> ⏱️ Gratis sampai 5 Nov 2026"
+        assert english == "> 🎁 **Free** · 🌟 Epic Games\n> ⏱️ Free until Nov 5, 2026"
+
+    def test_promo_end_date_is_localized_not_stored_as_a_sentence(self):
+        deal = {
+            "title": "LISA",
+            "store": "Epic Games",
+            "price": "Diskon 40% - $14.99",
+            "discount_percent": 40,
+            "promo_until": "2026-11-10",
+        }
+
+        _, indonesian = deal_row(deal, "id")
+        _, english = deal_row(deal, "en")
+
+        assert "⏱️ Promo sampai 10 Nov 2026" in indonesian
+        assert "⏱️ Deal ends Nov 10, 2026" in english
+
+    def test_a_plain_duration_text_still_prints(self):
+        deal = {"title": "Push", "store": "Steam", "price": "$2.99", "duration": "3 hari"}
 
         _, value = deal_row(deal, "id")
 
-        assert value == "> 🎁 **Gratis** · 🌟 Epic Games\n> ⏱️ Gratis sampai 05 Nov 2026"
+        assert "⏱️ 3 hari" in value
 
     def test_all_time_low_badge_is_appended(self):
         deal = {"title": "Cheap", "store": "Steam", "price": "$1.99", "discount_percent": 80, "is_all_time_low": True}
@@ -166,6 +191,36 @@ class TestDealRow:
         assert value == "> 💰 **$2.99** · 🎲 GOG"
 
 
+class TestFormatDuration:
+    def test_dates_read_the_way_the_language_writes_them(self):
+        from src.services.notification_formatter import format_date
+
+        assert format_date("2026-11-05", "id") == "5 Nov 2026"
+        assert format_date("2026-11-05", "en") == "Nov 5, 2026"
+        assert format_date("2026-01-31T15:00:00Z", "id") == "31 Jan 2026"
+        assert format_date("2026-05-01", "id") == "1 Mei 2026"
+        assert format_date("2026-08-01", "id") == "1 Agu 2026"
+
+    def test_an_unparsable_date_is_passed_through(self):
+        from src.services.notification_formatter import format_date
+
+        assert format_date("soon", "en") == "soon"
+        assert format_date("", "en") == ""
+
+    def test_free_window_beats_the_promo_window(self):
+        from src.services.notification_formatter import format_duration
+
+        deal = {"is_free": True, "free_until": "2026-11-05", "promo_until": "2026-11-10"}
+
+        assert format_duration(deal, "en") == "Free until Nov 5, 2026"
+
+    def test_placeholder_duration_renders_nothing(self):
+        from src.services.notification_formatter import format_duration
+
+        assert format_duration({"duration": "Tidak ada info"}, "en") == ""
+        assert format_duration({}, "id") == ""
+
+
 class TestNotificationEmbeds:
     def test_free_games_embed_prints_the_duration_once(self):
         from src.services.notification_formatter import free_games_embed
@@ -175,7 +230,8 @@ class TestNotificationEmbeds:
             "store": "Epic Games",
             "price": "Gratis!",
             "is_free": True,
-            "duration": "Gratis sampai 05 Nov 2026",
+            "free_until": "2026-11-05",
+            "duration": "",
             "genres": "Horror",
             "thumbnail": "",
         }
@@ -183,8 +239,8 @@ class TestNotificationEmbeds:
         embed = free_games_embed([deal], "id")
 
         value = embed.fields[0].value
-        assert value.count("Gratis sampai 05 Nov 2026") == 1
-        assert value == "> 🎁 **Gratis** · 🌟 Epic Games\n> ⏱️ Gratis sampai 05 Nov 2026"
+        assert value.count("Gratis sampai 5 Nov 2026") == 1
+        assert value == "> 🎁 **Gratis** · 🌟 Epic Games\n> ⏱️ Gratis sampai 5 Nov 2026"
 
     def test_free_games_embed_falls_back_to_a_localized_window(self):
         from src.services.notification_formatter import free_games_embed

@@ -101,6 +101,8 @@ MESSAGES = {
     "field.store": "Store",
     "field.genre": "Genre",
     "field.duration": "Duration",
+    "field.free_until": "Free until {date}",
+    "field.promo_until": "Deal ends {date}",
     "field.status": "Status",
     "field.added_at": "Added",
     "field.last_checked": "Last Checked",
