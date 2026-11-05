@@ -14,6 +14,7 @@ from typing import Any
 from src.api.base_client import BaseAPIClient
 from src.api.errors import StoreSchemaChanged
 from src.constants.api_endpoints import GogAPI
+from src.models.tiers import tier_from_gog_reviews
 from src.utils.logger import log_event, logger
 
 
@@ -104,6 +105,8 @@ class GogClient(BaseAPIClient):
                 return None
 
             price = product.get("price", {})
+            review_count = int(product.get("reviewsCount") or 0)
+            review_rating = self._parse_rating(product.get("reviewsRating"))
             return {
                 "title": product.get("title", "Unknown"),
                 "store": "GOG",
@@ -113,9 +116,22 @@ class GogClient(BaseAPIClient):
                 "discount_percent": discount_percent,
                 "app_id": product.get("id"),
                 "store_link": product.get("storeLink", ""),
+                # GOG ranks against its own review scale: a 16k-review GOG title is its
+                # top seller, while the same count on Steam would be mid-tail.
+                "review_count": review_count,
+                "review_rating": review_rating,
+                "tier": tier_from_gog_reviews(review_count, review_rating),
             }
         except (TypeError, ValueError) as e:
             logger.warning(f"⚠️ Skipping GOG product {product.get('title', '?')}: {e}")
+            return None
+
+    @staticmethod
+    def _parse_rating(raw: Any) -> int | None:
+        """GOG's rating is a 0-50 score (stars x 10); anything else is treated as unknown."""
+        try:
+            return int(raw)
+        except (TypeError, ValueError):
             return None
 
     @staticmethod

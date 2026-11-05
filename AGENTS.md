@@ -142,6 +142,9 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
   minutes) announces new giveaways in `#promoneko` as NekoDiscount and records their app id in
   `data/free_giveaway_state.json`. Any hand-rolled Discord REST call must send a real `User-Agent`:
   the API edge answers HTTP 403 `error code: 1010` to `Python-urllib/3.x`.
+- Tiers are per store: `src/models/tiers.py` holds both scales (Steam 100k/10k/1k review counts,
+  GOG 10k/2k/500 plus a rating floor of 35). GOG carries a tier for ordering and display, but
+  `apply_quality_filter` only drops Steam rows — GOG's page sits entirely inside Steam's long tail.
 - A game is free only when Epic reports `discountPercentage == 0` or `discountPrice == 0`;
   a 100%-off label on a paid promotion is a discount, not a giveaway.
 - `MIN_DISCOUNT` (operator-set, default 50) filters `/cek`, `/toko` and the genre listing;

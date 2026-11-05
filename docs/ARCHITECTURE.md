@@ -180,6 +180,19 @@ localized; counts abbreviated by `compact_review_count`). It returns an empty st
 for rows without review data, so GOG, Epic and giveaway entries keep their old
 two-line layout byte for byte.
 
+### Per-store tier scales
+
+GOG's catalog also carries a quality signal — `reviewsCount` and `reviewsRating` (0-50,
+stars × 10) — but its counts run one to two orders of magnitude below Steam's (max 16k
+on a discounted page, median 1 173). `GogClient` now emits `review_count`,
+`review_rating` and `tier`, ranked against GOG's own thresholds in
+`src/models/tiers.py` (`S` ≥10k, `A` ≥2k, `B` ≥500; a rating below 35 demotes one step).
+Steam keeps `S` ≥100k / `A` ≥10k / `B` ≥1k.
+
+`apply_quality_filter` still judges Steam only. Extending it to GOG would drop most GOG
+rows (its whole page fits in Steam's long tail), and GOG supplies the bulk of the push —
+GOG's tier affects ordering and the embed line, never inclusion.
+
 ## Failure model
 
 - Every API client catches its own exceptions and returns `[]` — one dead store

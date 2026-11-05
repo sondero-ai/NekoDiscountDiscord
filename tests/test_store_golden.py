@@ -86,6 +86,42 @@ def test_quality_filter_only_judges_rows_that_carry_review_data():
     assert kept == ["Known", "Giveaway", "Fallback row", "No review data"]
 
 
+def test_gog_tier_ranks_its_own_short_tail_but_is_never_dropped():
+    """GOG now carries a tier, so it orders by quality — the filter still leaves it alone.
+
+    GOG's review counts run two orders of magnitude below Steam's, so the cut that protects the
+    push from Steam shovelware would empty the GOG half of it.
+    """
+    from src.services.deal_filters import apply_quality_filter, sort_by_tier_then_discount
+
+    deals = [
+        {"store": "GOG", "title": "Filler 95%", "tier": "C", "review_count": 120, "discount_percent": 95},
+        {"store": "GOG", "title": "Witcher 2 50%", "tier": "S", "review_count": 14_566, "discount_percent": 50},
+        {"store": "GOG", "title": "Baldur's Gate 3 30%", "tier": "A", "review_count": 9_273, "discount_percent": 30},
+    ]
+
+    ordered = sort_by_tier_then_discount(deals)
+    kept = apply_quality_filter(ordered)
+
+    assert [deal["title"] for deal in ordered] == ["Witcher 2 50%", "Baldur's Gate 3 30%", "Filler 95%"]
+    assert len(kept) == 3
+
+
+def test_pipeline_orders_every_store_by_tier():
+    """The golden pipeline scenario proves the ordering reaches the mixed result set."""
+
+    def rank(deal):
+        return {"S": 0, "A": 1, "B": 2, "C": 3}.get(deal.get("tier") or "", 2)
+
+    expected = load_expected()
+    for scenario in ("pipeline_id", "pipeline_us"):
+        value = expected[scenario]
+        deals = value["deals"] if isinstance(value, dict) and "deals" in value else value
+        keys = [(rank(deal), -deal["discount_percent"]) for deal in deals]
+        assert keys == sorted(keys), scenario
+        assert any(deal["store"] == "GOG" and deal.get("tier") for deal in deals), scenario
+
+
 def test_expected_file_is_sorted_json():
     """Keep the golden file diff-friendly."""
     from tests.store_replay import FIXTURES_DIR

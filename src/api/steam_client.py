@@ -24,6 +24,7 @@ from typing import Any
 from src.api.base_client import BaseAPIClient
 from src.api.errors import StoreSchemaChanged
 from src.constants.api_endpoints import SteamAPI
+from src.models.tiers import STEAM_THRESHOLDS, demote, tier_from_count
 from src.utils.logger import log_event, logger
 
 #: Search URL. Keep the parameter order stable: the recorded test fixtures route on it.
@@ -47,17 +48,14 @@ _REVIEW_COUNT_RE = re.compile(r"([\d.,]+) user reviews")
 #: Orders that must not promote a game: the label overrides the review count.
 NEGATIVE_LABELS = frozenset({"mixed", "mostly negative", "very negative", "overwhelmingly negative", "negative"})
 
-#: Reviews -> tier. A brand-new game with no reviews is tier C, never promoted.
-TIER_THRESHOLDS: tuple[tuple[int, str], ...] = ((100_000, "S"), (10_000, "A"), (1_000, "B"))
-TIERS = ("S", "A", "B", "C")
+#: Steam review counts -> tier. The thresholds themselves live in ``src/models/tiers.py``
+#: so GOG can rank its own (much smaller) review counts against the same tier letters.
+TIER_THRESHOLDS = STEAM_THRESHOLDS
 
 
 def tier_from_reviews(review_count: int) -> str:
     """Map a user-review count to a deal tier (S/A/B/C)."""
-    for threshold, tier in TIER_THRESHOLDS:
-        if review_count >= threshold:
-            return tier
-    return "C"
+    return tier_from_count(review_count, TIER_THRESHOLDS)
 
 
 def _strip_tags(text: str | None) -> str:
@@ -298,7 +296,7 @@ class SteamClient(BaseAPIClient):
         """Tier from the review count, demoted one step when the label is negative."""
         tier = tier_from_reviews(review_count)
         if review_label and review_label.lower() in NEGATIVE_LABELS:
-            tier = TIERS[min(TIERS.index(tier) + 1, len(TIERS) - 1)]
+            tier = demote(tier)
         return tier
 
     async def _fetch_featured_deals(

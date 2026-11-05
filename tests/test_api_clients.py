@@ -682,3 +682,49 @@ def test_api_package_exports_clients():
 def test_format_price_smoke(price, region):
     client = ConcreteClient()
     assert isinstance(client.format_price_by_region(price, region), str)
+
+
+class TestGogTiers:
+    """GOG publishes ``reviewsCount`` and ``reviewsRating`` (0-50); both feed the tier."""
+
+    @staticmethod
+    def product(count, rating=None, discount="-50%"):
+        return {
+            "id": "1",
+            "title": "Game",
+            "price": {"discount": discount, "final": "$9.99"},
+            "reviewsCount": count,
+            "reviewsRating": rating,
+            "genres": [{"name": "RPG"}],
+        }
+
+    def test_parse_adds_review_keys_and_tier(self):
+        deal = GogClient()._parse_product(self.product(16_025, 48))
+
+        assert (deal["review_count"], deal["review_rating"], deal["tier"]) == (16_025, 48, "S")
+
+    def test_mid_count_is_a_tier(self):
+        assert GogClient()._parse_product(self.product(5_000, 45))["tier"] == "A"
+
+    def test_low_count_is_c(self):
+        assert GogClient()._parse_product(self.product(110, 44))["tier"] == "C"
+
+    def test_low_rating_demotes(self):
+        assert GogClient()._parse_product(self.product(12_000, 30))["tier"] == "A"
+
+    def test_missing_review_fields_do_not_break_parsing(self):
+        product = {"id": "2", "title": "No reviews", "price": {"discount": "-30%", "final": "$5.00"}}
+
+        deal = GogClient()._parse_product(product)
+
+        assert (deal["review_count"], deal["review_rating"], deal["tier"]) == (0, None, "C")
+
+    def test_string_rating_is_parsed(self):
+        assert GogClient()._parse_product(self.product(500, "46"))["review_rating"] == 46
+
+    async def test_fetch_deals_carries_the_tier(self, monkeypatch):
+        patch_session(monkeypatch, [FakeHTTPResponse(200, GOG_PAYLOAD)])
+
+        deals = await GogClient().fetch_deals(region="us", limit=10)
+
+        assert all("tier" in deal for deal in deals)

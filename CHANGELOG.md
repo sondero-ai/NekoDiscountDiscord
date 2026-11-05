@@ -25,6 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `is_free=True`, `discount_percent=100`, `price="Gratis!"`. `is_free_deal` now recognises a
   zero price in the local currency (`Rp 0`, `Rp0`, `IDR 0`), not just `$0`.
 
+- **GOG deals carry a tier too, on GOG's own scale.** `GogClient` parses `reviewsCount` and
+  `reviewsRating` into `review_count`, `review_rating` and `tier` (`src/models/tiers.py`: GOG
+  `S` ≥10k / `A` ≥2k / `B` ≥500, a rating below 35 demoting one step; Steam keeps its 100k/10k/1k
+  scale). Ordering and the embed tier line now cover GOG; `apply_quality_filter` still judges
+  Steam only, because GOG's entire page sits inside Steam's long tail and it supplies most of the
+  push. Live check: `region=id` push field 4 became a GOG title
+  (`Painkiller Black Edition — A · 2.5k ulasan`).
 - **The daily push shows the Steam tier.** `format_tier_line` appends
   `> ⭐ **Tier**: A · 12.5k reviews` to Steam entries (review counts abbreviated;
   `field.tier` / `field.reviews` localized in `en` and `id`). Rows without review data

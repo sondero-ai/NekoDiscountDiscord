@@ -447,6 +447,22 @@ signal the client ignores today: every catalog product carries `reviewsCount` an
 discounted-promotions view if a stable endpoint exists — decided after the Steam work lands, as a
 separate blueprint section.
 
+**Status:** tiering done, second sort still open. `src/models/tiers.py` holds both scales
+(`STEAM_THRESHOLDS`, `GOG_THRESHOLDS = 10k/2k/500`, `GOG_MIN_RATING = 35`) and `GogClient` now
+emits `review_count`, `review_rating`, `tier`. `SteamClient` uses the same module (`TIER_THRESHOLDS`
+alias, `demote()`), so there is one tier ladder, two scales. `apply_quality_filter` stayed
+Steam-only on purpose: GOG's whole page sits inside Steam's long tail, so the same cut would gut the
+push. Live proof (`region=id`, 2026-11-05 15:13 WIB): GOG contribution `{'A': 2, 'B': 9, 'C': 3}`
+across 14 discounted rows and the push's 4th field became `Painkiller Black Edition — A · 2.5k
+ulasan`; Steam output unchanged. Golden re-recorded in the same commit (the diff is exactly the
+three new GOG keys plus the tier-first reordering, verified key-by-key for shared rows).
+
+**Data quirk found while measuring:** the live `price=discounted` page for both regions currently
+returns 50 products of which only 14 carry a discount (`price.discount` null, `base == final`);
+the rest are full price. GOG's filter is unreliable, so the client's own `discount_percent <= 0`
+guard is what keeps them out — not the upstream parameter. Re-check before trusting
+`deals_by_store` GOG counts.
+
 **Acceptance:** `deals_by_store` shows a balanced spread and the push is no longer GOG-dominated.
 
 **Effort:** 3-4 h (investigation first — done above, 0.25 h).
