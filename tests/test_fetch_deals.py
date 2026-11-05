@@ -9,7 +9,7 @@ import importlib
 import aiohttp
 import pytest
 
-from src.api.errors import StoreError
+from src.api.errors import StoreError, StoreSchemaChanged
 from src.api.steam_client import SteamClient
 from tests.support import async_getter, async_setter, sample_deals
 
@@ -389,6 +389,19 @@ class TestFetchSteamDeals:
         assert [deal["title"] for deal in deals] == ["Special", "Seller"]
         assert deals[0]["genres"] == "RPG"
         assert deals[0]["price"] == "Diskon 50% - $9.99"
+
+    async def test_a_null_catalog_block_raises_a_schema_error(self, monkeypatch):
+        # "data": null must reach the schema guard, not blow up with AttributeError.
+        patch_session(monkeypatch, [FakeHTTPResponse(200, {"data": None})])
+
+        with pytest.raises(StoreSchemaChanged):
+            await fetch_deals_module.fetch_epic_deals("us")
+
+    async def test_a_null_catalog_level_raises_a_schema_error(self, monkeypatch):
+        patch_session(monkeypatch, [FakeHTTPResponse(200, {"data": {"Catalog": None}})])
+
+        with pytest.raises(StoreSchemaChanged):
+            await fetch_deals_module.fetch_epic_deals("us")
 
     async def test_non_200_status_raises(self, monkeypatch):
         patch_session(monkeypatch, [FakeHTTPResponse(500, None)])

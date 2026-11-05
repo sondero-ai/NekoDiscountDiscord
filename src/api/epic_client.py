@@ -96,12 +96,18 @@ class EpicClient(BaseAPIClient):
         log_event(logger, "epic_fetch_started", url=url, region=region)
 
         data = await self.get(full_url=url)
-        search_store = (data or {}).get("data", {}).get("Catalog", {}).get("searchStore")
+        # Every level is present-and-null-able: a null in the middle would make `.get` raise
+        # AttributeError instead of reaching the schema guard below.
+        raw_payload = data.get("data") if isinstance(data, dict) else None
+        payload: dict[str, Any] = raw_payload if isinstance(raw_payload, dict) else {}
+        raw_catalog = payload.get("Catalog")
+        catalog: dict[str, Any] = raw_catalog if isinstance(raw_catalog, dict) else {}
+        search_store = catalog.get("searchStore")
         if not isinstance(search_store, dict) or "elements" not in search_store:
             raise StoreSchemaChanged(
                 store=self.store,
                 detail="Catalog.searchStore.elements is missing",
-                payload=list((data or {}).get("data", {}))[:20] if isinstance(data, dict) else data,
+                payload=list(payload)[:20],
             )
 
         deals: list[dict[str, Any]] = []
