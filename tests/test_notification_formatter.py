@@ -164,3 +164,72 @@ class TestDealRow:
         _, value = deal_row(deal, "en", show_genres=False, show_duration=False)
 
         assert value == "> 💰 **$2.99** · 🎲 GOG"
+
+
+class TestNotificationEmbeds:
+    def test_free_games_embed_prints_the_duration_once(self):
+        from src.services.notification_formatter import free_games_embed
+
+        deal = {
+            "title": "Sorry We're Closed",
+            "store": "Epic Games",
+            "price": "Gratis!",
+            "is_free": True,
+            "duration": "Gratis sampai 05 Nov 2026",
+            "genres": "Horror",
+            "thumbnail": "",
+        }
+
+        embed = free_games_embed([deal], "id")
+
+        value = embed.fields[0].value
+        assert value.count("Gratis sampai 05 Nov 2026") == 1
+        assert value == "> 🎁 **Gratis** · 🌟 Epic Games\n> ⏱️ Gratis sampai 05 Nov 2026"
+
+    def test_free_games_embed_falls_back_to_a_localized_window(self):
+        from src.services.notification_formatter import free_games_embed
+
+        deal = {"title": "Giveaway", "store": "Steam", "price": "Gratis!", "is_free": True, "duration": "Unknown"}
+
+        embed = free_games_embed([deal], "en")
+
+        assert "Limited time" in embed.fields[0].value
+
+    def test_wishlist_embed_carries_price_and_quality(self):
+        from src.services.notification_formatter import wishlist_discount_embed
+
+        embed = wishlist_discount_embed(
+            {
+                "title": "Dying Light",
+                "store": "Steam",
+                "price": "$9.99",
+                "discount_percent": 75,
+                "tier": "A",
+                "review_count": 12_500,
+                "genres": "Zombie",
+                "thumbnail": "",
+            },
+            "en",
+        )
+
+        assert embed.fields[0].value == "> 💰 **$9.99** · 🔥 **-75%** · 🎮 Steam\n> ⭐ **A** · 12.5k reviews · 🏷️ Zombie"
+
+    def test_all_time_low_embed_keeps_the_previous_lowest(self):
+        from src.services.notification_formatter import all_time_low_embed
+
+        embed = all_time_low_embed(
+            {
+                "title": "Rust",
+                "store": "Steam",
+                "price": "$19.99",
+                "discount_percent": 50,
+                "tier": "S",
+                "review_count": 534_000,
+                "genres": "Action",
+                "thumbnail": "",
+            },
+            [{"price": 24.99}],
+            "id",
+        )
+
+        assert "> 📉 **Harga Terendah Sebelumnya**: $24.99" in embed.fields[0].value

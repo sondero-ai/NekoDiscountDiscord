@@ -202,7 +202,7 @@ def free_games_embed(free_games: Sequence[dict[str, Any] | Deal], lang: str) -> 
             else get_message("misc.limited_time", lang)
         )
 
-        _, value = deal_row(game, lang, show_genres=False)
+        _, value = deal_row(game, lang, show_genres=False, show_duration=False)
         value += f"\n> {Emojis.DURATION} {duration}"
 
         embed.add_field(name=f"{store_emoji(normalized['store'])} **{normalized['title']}**", value=value, inline=False)
