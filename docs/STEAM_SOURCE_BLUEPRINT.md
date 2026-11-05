@@ -408,13 +408,31 @@ removed command; the 39-command baseline is updated deliberately in the same com
 **Why:** GOG currently carries the push (46 of 48 deals) with `sortBy=popularity` only; Epic
 contributes free games and nothing else.
 
+**Investigated 2026-11-05 (read-only probe against the live catalog).** GOG does ship a quality
+signal the client ignores today: every catalog product carries `reviewsCount` and `reviewsRating`
+(a 0-50 scale, i.e. stars × 10). Measured on `price=discounted&sortBy=popularity&countryCode=ID&limit=50`:
+
+- `reviewsCount` min 110, median **1 173**, max **16 025**; ≥1k: 28 products, ≥10k: 3, ≥100k: 0.
+- `reviewsRating` range 30-48; no product in the page had zero reviews.
+- GOG counts are one to two orders of magnitude smaller than Steam's (`Borderlands 2` 123k, `Rust`
+  534k), so **the Steam thresholds cannot be reused verbatim** — reusing `S ≥100k / A ≥10k` would
+  put almost every GOG title in `C` and, if the quality filter were extended unchanged, would gut
+  the push.
+- Recommendation: store-relative tiers. Either percentile ranks over the fetched page (cheap, no
+  magic numbers, adapts as the catalog rotates) or fixed GOG thresholds around
+  `S ≥10k / A ≥2k / B ≥500`, with `reviewsRating < 35` (70%) demoting one step — the same rule shape
+  as Steam's negative-label demotion. Decide before touching `apply_quality_filter`, which today
+  only judges Steam rows (`deal.get("store") != "Steam"` returns early).
+- Epic: out of scope — the bot only ever calls `freeGamesPromotions`, so there is no Epic paid
+  catalog to rank.
+
 **Changes:** GOG catalog gains a second sort (`discount`) merged like Steam; Epic gains its
 discounted-promotions view if a stable endpoint exists — decided after the Steam work lands, as a
 separate blueprint section.
 
 **Acceptance:** `deals_by_store` shows a balanced spread and the push is no longer GOG-dominated.
 
-**Effort:** 3-4 h (investigation first).
+**Effort:** 3-4 h (investigation first — done above, 0.25 h).
 
 ### P3 — Backlog
 
