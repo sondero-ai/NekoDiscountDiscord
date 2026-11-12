@@ -47,14 +47,45 @@ Checks: `token`, `data_dir`, `cache`, `gateway_heartbeat`, `steam_store`, `epic_
 `gog_store`. `gateway_heartbeat` fails when `data/gateway_heartbeat.json` is older than
 900 seconds — that is the signal that the gateway session died while the process lives.
 
+Each check carries `transient` in the JSON report, and the document carries
+`network_trouble_only`: true when **every** failing check is one the host's flaky egress
+explains. The report is what the watchdog reads, so it can tell a dropped connection from a
+broken bot.
+
+### This host drops connections in bursts
+
+Measured 2026-11-12: 36% of new outbound connections fail, at both the routing layer
+(`Errno 101 Network is unreachable`) and the resolver (`Errno -3`), in bursts from 2s to
+12s. It is a property of the boxd microVM's egress, not of the bot or of any store.
+
+Two things absorb it:
+
+- **Retry budget.** `API_RETRY_COUNT=4` with a 0.5s base, and a store probe retries up to 3
+  attempts 5s apart when the failure is a dropped connection. A retry is logged as
+  `healthcheck_probe_retry`, so a live incident shows as `gog_store: no usable answer
+  after 4 attempts (status=None) (retried 2x)`.
+- **The watchdog re-checks before it pages.** A `network_trouble_only` failure is probed
+  again after 25 seconds; only a failure that survives both rounds is reported, worded as
+  "cannot reach the stores".
+
+A *parse* failure is never retried (`StoreSchemaChanged`, or a `StoreError` carrying an HTTP
+status): that class will not fix itself, and the watchdog reports it on the first sighting.
+
 ## Watchdog
 
 `scripts/neko-watchdog.sh` runs every 15 minutes from Hermes cron. It prints nothing when
 the unit is up and the healthcheck passes; on a running-but-unhealthy bot it prints
 
 ```
-🟠 neko-discount is running but unhealthy (healthcheck exit 1)
+🟠 neko-discount is running but unhealthy
 - gateway_heartbeat: stale: ...
+```
+
+and when the only failures are dropped connections that survive the re-check:
+
+```
+🟠 neko-discount cannot reach the stores — a dropped-connection failure that survived a re-check
+- gog_store: StoreError: no usable answer after 4 attempts (status=None) (retried 2x)
 ```
 
 The systemd unit itself carries `OnFailure=neko-discount-alert.service`, which handles a
@@ -167,6 +198,7 @@ and closes inside two ticks (30 minutes) can be missed. The daily push remains t
 | `notification_state_unreadable` / `notification_state_invalid` | the dedupe file is corrupt or the wrong shape; the bot starts with an empty state and re-announces the current free games once |
 | `notification_state_save_failed` | dedupe state could not be written (disk/permissions); dedupe then only works until the next restart |
 | `cache_cleared` | cache emptied (e.g. after a region change) |
+| `healthcheck_probe_retry` (WARNING) | a store probe hit a dropped connection and is being retried: `store`, `attempt`, `of=3`; a probe that then succeeds is a blip, not an incident |
 | `gateway_heartbeat` (healthcheck) | age of the last heartbeat |
 | `heartbeat_write_failed` | heartbeat could not be written; check `data/` permissions |
 
@@ -176,6 +208,10 @@ sudo journalctl -u neko-discount --since "1 hour ago" --no-pager | grep -E 'fetc
 
 ## Common failures
 
+- **`x_store: no usable answer after 4 attempts (status=None)` for every store at once.**
+  The host's egress is dropping connections, not the stores. Confirm with a burst probe
+  (`curl` in a loop for a minute: expect a scatter of `000`), then let the retry budget do
+  its job; the watchdog only pages when the failure survives its own re-check.
 - **Bot online, commands time out.** Gateway session dead. `python -m src.healthcheck`
   reports `gateway_heartbeat: stale`; restart the unit.
 - **`/cek` returns nothing.** Check `deals_fetched` for `failed_stores`, then

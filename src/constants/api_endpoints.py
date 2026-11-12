@@ -13,8 +13,8 @@ Classes:
 
 Constants:
     API_TIMEOUT_SECONDS: Default timeout for API requests (30 seconds)
-    API_RETRY_COUNT: Number of retry attempts for failed requests (3)
-    API_RETRY_DELAY_SECONDS: Base delay between retries (1.0 seconds)
+    API_RETRY_COUNT: Number of retry attempts for failed requests (4)
+    API_RETRY_DELAY_SECONDS: Base delay between retries (0.5 seconds)
     DEFAULT_THUMBNAIL_URL: Placeholder image URL for missing thumbnails
 
 Example Usage:
@@ -192,10 +192,12 @@ class GogAPI:
 API_TIMEOUT_SECONDS: int = 30
 """Default timeout for API requests in seconds."""
 
-API_RETRY_COUNT: int = 3
+#: Four attempts with a 0.5s base: this host's egress drops a sizeable share of new connections
+#: in bursts, so the retry budget - not the store - is what usually decides a scan.
+API_RETRY_COUNT: int = 4
 """Number of retry attempts for failed API requests."""
 
-API_RETRY_DELAY_SECONDS: float = 1.0
+API_RETRY_DELAY_SECONDS: float = 0.5
 """Base delay between retry attempts in seconds (uses exponential backoff)."""
 
 # Default placeholder image

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **A dropped connection is retried, and the watchdog re-checks before it pages.** The host's
+  egress drops 36% of new outbound connections in bursts of 2-12s (measured 2026-11-12, at both
+  the routing and the resolver layer), so a store fetch and the readiness probe both failed at
+  random and the watchdog reported `gog_store: StoreError: no usable answer after 3 attempts
+  (status=None)` for a bot that was working. `API_RETRY_COUNT` is now 4 with a 0.5s base,
+  `healthcheck._probe_store` retries a transient failure up to 3 attempts 5s apart
+  (`healthcheck_probe_retry`), and every check reports `transient` with a document-level
+  `network_trouble_only` flag. `scripts/neko-watchdog.sh` probes a pure network failure a second
+  time after 25s and only reports the ones that survive; a parse failure is still reported on the
+  first sighting.
 - **The Epic giveaway window is localized at render time.** `EpicClient` used to emit the
   sentence `Gratis sampai 18 Nov 2026` inside the deal, so English readers saw Indonesian, and the
   date format was fixed at `%d %b %Y`. The client now reports the promo window as data

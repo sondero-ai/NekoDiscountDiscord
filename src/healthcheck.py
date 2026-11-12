@@ -24,17 +24,32 @@ import sys
 from datetime import UTC, datetime
 from typing import Any
 
-from src.api.errors import StoreError
+from src.api.errors import StoreError, StoreSchemaChanged
 from src.config.paths import ENV_FILE, data_dir, data_file
 from src.utils.heartbeat import heartbeat_age_seconds, read_heartbeat
+from src.utils.logger import log_event, logger
 
 JSON_SENTINEL = "HEALTHCHECK_JSON"
 DEFAULT_MAX_HEARTBEAT_AGE_SECONDS = 900
 PROBE_LIMIT = 1
 
+#: A store probe is retried when the failure is a dropped connection rather than a broken contract.
+#: This host's egress drops new connections in bursts (measured 2026-11-12: 36% of requests, at both
+#: the routing and the resolver layer, bursts from 2s to 12s), so a single blip used to flip the
+#: healthcheck to unhealthy and page the operator. Three attempts 5s apart outlast the longest burst
+#: seen; a parse failure is never retried, because it will not fix itself and the retry only adds
+#: load to a store that is already answering.
+PROBE_ATTEMPTS = 3
+PROBE_RETRY_DELAY_SECONDS = 5.0
 
-def _check(name: str, ok: bool, detail: str) -> dict[str, Any]:
-    return {"name": name, "ok": ok, "detail": detail}
+
+def _check(name: str, ok: bool, detail: str, transient: bool = False) -> dict[str, Any]:
+    """One check result.
+
+    ``transient`` marks a failure the host's flaky egress can explain, so a watchdog can decide
+    whether to page the operator now or to look again in a minute.
+    """
+    return {"name": name, "ok": ok, "detail": detail, "transient": transient}
 
 
 def check_token() -> dict[str, Any]:
@@ -97,14 +112,59 @@ def check_heartbeat(max_age_seconds: int = DEFAULT_MAX_HEARTBEAT_AGE_SECONDS) ->
     )
 
 
-async def _probe_store(name: str, fetcher) -> dict[str, Any]:
-    try:
-        deals = await fetcher()
-    except StoreError as exc:
-        return _check(f"{name}_store", False, f"{type(exc).__name__}: {exc.detail} (status={exc.status})")
-    except Exception as exc:  # noqa: BLE001 - the probe reports, it does not raise
-        return _check(f"{name}_store", False, f"{type(exc).__name__}: {exc}")
-    return _check(f"{name}_store", True, f"{len(deals)} deal(s) in a 1-deal probe")
+def _is_transient(exc: BaseException) -> bool:
+    """True when the failure looks like a dropped connection, not a broken payload contract."""
+    if isinstance(exc, StoreSchemaChanged):
+        return False
+    if isinstance(exc, StoreError):
+        # ``status is None`` means the request never got an answer: timeout, reset, DNS.
+        return exc.status is None
+    return isinstance(exc, (OSError, TimeoutError, asyncio.TimeoutError))
+
+
+async def _probe_store(
+    name: str,
+    fetcher,
+    attempts: int = PROBE_ATTEMPTS,
+    retry_delay: float = PROBE_RETRY_DELAY_SECONDS,
+) -> dict[str, Any]:
+    """Probe one store, retrying a dropped connection before calling it a failure."""
+    error: BaseException | None = None
+    retried = False
+
+    for attempt in range(1, attempts + 1):
+        try:
+            deals = await fetcher()
+        except Exception as exc:  # noqa: BLE001 - the probe reports, it does not raise
+            error = exc
+            if attempt < attempts and _is_transient(exc):
+                retried = True
+                log_event(
+                    logger,
+                    "healthcheck_probe_retry",
+                    level=30,
+                    store=name,
+                    attempt=attempt,
+                    of=attempts,
+                    detail=str(exc)[:200],
+                )
+                await asyncio.sleep(retry_delay)
+                continue
+            break
+        else:
+            detail = f"{len(deals)} deal(s) in a 1-deal probe"
+            return _check(f"{name}_store", True, detail + (" (after a retry)" if retried else ""))
+
+    if error is None:  # pragma: no cover - the loop returns or records an error before this point
+        return _check(f"{name}_store", False, "probe produced no result")
+
+    note = f" (retried {attempts - 1}x)" if retried else ""
+    transient = _is_transient(error)
+    if isinstance(error, StoreError):
+        detail = f"{type(error).__name__}: {error.detail} (status={error.status}){note}"
+    else:
+        detail = f"{type(error).__name__}: {error}{note}"
+    return _check(f"{name}_store", False, detail, transient=transient)
 
 
 async def check_stores(region: str = "us") -> list[dict[str, Any]]:
@@ -126,9 +186,13 @@ async def run_checks(include_network: bool = True, region: str = "us") -> dict[s
     if include_network:
         checks.extend(await check_stores(region=region))
 
+    failed = [check for check in checks if not check["ok"]]
     return {
-        "ok": all(check["ok"] for check in checks),
+        "ok": not failed,
         "checked_at": datetime.now(UTC).isoformat(),
+        # True when every failure is one the host's flaky egress explains: the watchdog then
+        # looks again instead of paging the operator.
+        "network_trouble_only": bool(failed) and all(check["transient"] for check in failed),
         "checks": checks,
     }
 

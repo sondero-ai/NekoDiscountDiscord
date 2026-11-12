@@ -22,6 +22,10 @@ branch `main`, bot identity `NekoDiscount#5192`.
 - Runtime state (`config.json`, `user_settings.json`, `wishlists.json`, `feedback.json`,
   `price_history.json`, `deals_cache.sqlite3`, `gateway_heartbeat.json`) is in
   `NEKO_DATA_DIR`, default `<project>/data`, and is git-ignored.
+- The VM's egress drops ~a third of new outbound connections in short bursts. A store fetch or a
+  healthcheck probe that fails with `status=None` is usually this, not the store: check whether
+  other stores failed in the same run before debugging a client. Retries (`API_RETRY_COUNT`,
+  `PROBE_ATTEMPTS`) exist for that reason; do not lower them.
 
 ## Commands
 

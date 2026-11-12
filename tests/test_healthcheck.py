@@ -115,6 +115,12 @@ class TestChecks:
         assert "stale" in result["detail"]
 
 
+def _stub_local_checks(monkeypatch) -> None:
+    """Isolate a report test from the local checks, which depend on the test's environment."""
+    for name in ("check_token", "check_data_dir", "check_cache", "check_heartbeat"):
+        monkeypatch.setattr(healthcheck, name, lambda name=name: healthcheck._check(name, True, "stubbed"))
+
+
 class TestStoreProbes:
     async def test_store_probe_reports_a_store_error(self, monkeypatch):
         async def boom():
@@ -126,6 +132,7 @@ class TestStoreProbes:
             "name": "steam_store",
             "ok": False,
             "detail": "StoreError: request rejected (status=403)",
+            "transient": False,
         }
 
     async def test_store_probe_reports_a_schema_change(self):
@@ -145,6 +152,99 @@ class TestStoreProbes:
 
         assert result["ok"] is True
         assert "1 deal" in result["detail"]
+
+    async def test_network_trouble_alone_is_flagged_in_the_report(self, monkeypatch):
+        """The watchdog re-checks a pure network failure instead of paging on the first blip."""
+
+        async def flaky_stores(region="us"):
+            return [healthcheck._check("gog_store", False, "StoreError: no answer (status=None)", transient=True)]
+
+        monkeypatch.setattr(healthcheck, "check_stores", flaky_stores)
+        _stub_local_checks(monkeypatch)
+        report = await healthcheck.run_checks()
+
+        assert report["ok"] is False
+        assert report["network_trouble_only"] is True
+
+    async def test_a_broken_bot_is_not_just_network_trouble(self, monkeypatch):
+        async def refuse(region="us"):
+            return [healthcheck._check("steam_store", False, "StoreError: rejected (status=403)")]
+
+        monkeypatch.setattr(healthcheck, "check_stores", refuse)
+        _stub_local_checks(monkeypatch)
+        report = await healthcheck.run_checks()
+
+        assert report["ok"] is False
+        assert report["network_trouble_only"] is False
+
+    async def test_a_dropped_connection_is_retried(self):
+        """A connection that dies before an answer is retried; the host's egress drops bursts."""
+        calls = []
+
+        async def flaky():
+            calls.append(1)
+            if len(calls) == 1:
+                raise StoreError(store="steam", detail="no usable answer after 3 attempts", status=None)
+            return [{"title": "A"}]
+
+        result = await healthcheck._probe_store("steam", flaky, retry_delay=0)
+
+        assert len(calls) == 2
+        assert result["ok"] is True
+        assert "after a retry" in result["detail"]
+
+    async def test_a_persistent_network_failure_is_marked_transient(self):
+        """A store that never answers is a host-level problem, so the watchdog must know."""
+        calls = []
+
+        async def dead():
+            calls.append(1)
+            raise StoreError(store="gog", detail="no usable answer after 4 attempts", status=None)
+
+        result = await healthcheck._probe_store("gog", dead, retry_delay=0, attempts=3)
+
+        assert len(calls) == 3
+        assert result["ok"] is False
+        assert result["transient"] is True
+        assert result["detail"] == "StoreError: no usable answer after 4 attempts (status=None) (retried 2x)"
+
+    async def test_a_store_that_refuses_is_not_transient(self):
+        calls = []
+
+        async def refused():
+            calls.append(1)
+            raise StoreError(store="steam", detail="request rejected", status=403)
+
+        result = await healthcheck._probe_store("steam", refused, retry_delay=0)
+
+        assert len(calls) == 1
+        assert result["transient"] is False
+
+    async def test_a_schema_change_is_not_retried(self):
+        calls = []
+
+        async def changed():
+            calls.append(1)
+            raise StoreSchemaChanged(store="epic", detail="no catalog", payload={})
+
+        result = await healthcheck._probe_store("epic", changed, retry_delay=0)
+
+        assert len(calls) == 1
+        assert result["ok"] is False
+        assert result["transient"] is False
+        assert result["detail"] == "StoreSchemaChanged: no catalog (status=200)"
+
+    async def test_an_error_with_a_status_is_not_retried(self):
+        calls = []
+
+        async def refused():
+            calls.append(1)
+            raise StoreError(store="steam", detail="request rejected", status=403)
+
+        result = await healthcheck._probe_store("steam", refused, retry_delay=0)
+
+        assert len(calls) == 1
+        assert result["ok"] is False
 
 
 class TestReportAndExitCode:
