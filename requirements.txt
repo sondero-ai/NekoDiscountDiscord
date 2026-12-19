@@ -62,7 +62,7 @@ python-dotenv==1.2.4
     # via neko-discount-bot (pyproject.toml)
 pytz==2026.6
     # via neko-discount-bot (pyproject.toml)
-requests==2.31.0
+requests==2.33.0
     # via neko-discount-bot (pyproject.toml)
 soupsieve==4.0
     # via beautifulsoup4
