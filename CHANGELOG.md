@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **`/cek` serves every limit from one cache entry, and the daily scan warms it.** The cache
+  key carried the region, discount floor and tier but not the limit, while the pipeline stored
+  the list after the caller's limit slice: `/cek limit=20` cached 20 rows under
+  `all_deals_us_min50_tierall`, so a `/cek limit=50` inside the 15 minute TTL got 20. The
+  pipeline now caches the ranked list before the slice and applies the limit on the read; the
+  key layout lives in `deal_pipeline.deal_cache_key`. `CACHE_TTL` from the config (3600) was
+  never read — the singleton kept its 15 minute default — so `setup_hook` now applies it, and
+  `scheduler` writes the `/cek` listing for each region from the rows the daily scan already
+  holds (one filter pass, no extra store request), which turns the first `/cek` after the push
+  into a cache hit (`browse_cache_warmed`). `ADMIN_CHANNEL_ID` is set to the cron-jobs channel,
+  so WARNING and above now reach Discord instead of only the journal.
 - **A dropped connection is retried, and the watchdog re-checks before it pages.** The host's
   egress drops 36% of new outbound connections in bursts of 2-12s (measured 2026-11-12, at both
   the routing and the resolver layer), so a store fetch and the readiness probe both failed at

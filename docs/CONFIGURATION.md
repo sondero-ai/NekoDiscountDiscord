@@ -18,6 +18,7 @@ Per-user state lives next to it in `data/user_settings.json` (region and languag
 | `ADMIN_CHANNEL_ID` | channel ID or `null` | `null` | `bot.py`, `cogs/info_commands.py` | editing the file |
 | `MIN_DISCOUNT` | int 1..100 | `50` | `config_manager.get_min_discount()`, deal pipeline | `/setdiscount` |
 | `SCAN_LIMIT` | int 1..100 | `20` (runtime file may hold 100) | command handlers building `fetch_deals(limit=...)` | `/setscan` |
+| `CACHE_TTL` | int seconds | `3600` | `bot.py` hands it to `deal_cache.ttl_seconds` at boot | editing the file (needs restart) |
 | `UI_THEME` | `colorful` \| `dark` \| `minimal` | `colorful` | `utils/theme_manager` | `/settheme` |
 | `UPDATE_HOUR` | int 0..23 (WIB) | `9` (absent from the file = 09:00) | `services/scheduler.py` daily push | editing the file + `/reload_config` |
 | `SUBSCRIBED_CHANNELS` | map channel ID → `{region, language, subscribed_by, subscribed_at}` | `{}` | `services/scheduler.py`, `notification_service.py` | `/subscribe` / `/unsubscribe` |
@@ -37,6 +38,10 @@ plus the tier are both part of its cache key (`all_deals:{region}:min{N}:tier{X}
 either misses the cache instead of serving a stale listing. The two filters compose: `MIN_DISCOUNT`
 cuts first, then the tier narrows further — `tier=S` cannot resurrect a row under the discount
 threshold. Rows from stores without review data (Epic, live giveaways) always pass the tier filter.
+The row limit is not part of the key: the entry holds the whole ranked list and `fetch_deals`
+slices it on the way out, so one entry answers any limit. After the daily push the scheduler
+writes that listing for each region itself (`browse_cache_warmed`), so the first `/cek` of the
+morning is a cache hit.
 
 `ADMIN_IDS` gates every command that mutates process-global state: `/webhook_*`,
 `/setdiscount`, `/setscan`, `/settheme`, `/reload_config`. When the list is empty the
@@ -49,7 +54,6 @@ from earlier versions; leave them alone or delete them (nothing breaks either wa
 
 | Key | Status |
 | --- | --- |
-| `CACHE_TTL` | unused — the cache TTL is `DEFAULTS.CACHE_TTL_SECONDS` (3600s) in code |
 | `CACHE_CLEANUP_DAYS` | unused — `clear_expired()` prunes by each entry's own TTL |
 | `DEFAULT_REGION` | unused — the default region is `DEFAULTS.REGION` (`us`); users pick theirs with `/setregion` |
 | `AUTO_PROMO_TIME` | unused — the daily push uses `UPDATE_HOUR` |

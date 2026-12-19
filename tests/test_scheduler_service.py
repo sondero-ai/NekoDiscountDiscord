@@ -6,12 +6,13 @@ import importlib
 import discord
 import pytest
 
-from tests.support import FakeBot, FakeChannel, FakeGuild, FakeInteraction, FakeMessage, make_deal
+from tests.support import FakeBot, FakeChannel, FakeGuild, FakeInteraction, FakeMessage, async_setter, make_deal
 
 scheduler_module = importlib.import_module("src.services.scheduler")
 pagination_module = importlib.import_module("src.ui.pagination")
 config_module = importlib.import_module("src.utils.config_manager")
 deal_filters_module = importlib.import_module("src.services.deal_filters")
+cache_module = importlib.import_module("src.services.cache")
 
 
 class TestPaginationView:
@@ -263,6 +264,27 @@ class TestSendDailyUpdate:
         await scheduler_module.send_daily_update(bot)
 
         assert channel.sent == []
+
+    async def test_daily_update_warms_the_cek_cache(self, monkeypatch):
+        channel = FakeChannel(channel_id=111)
+        bot = FakeBot(channels=[channel])
+        config_module.config_manager.config["SUBSCRIBED_CHANNELS"] = {"111": {"region": "us", "language": "en"}}
+        stored = {}
+
+        async def fake_fetch(region=None, **kwargs):
+            if region != "us":
+                return []
+            return [make_deal(discount_percent=80), make_deal(discount_percent=20)]
+
+        monkeypatch.setattr(scheduler_module, "fetch_deals", fake_fetch)
+        monkeypatch.setattr(cache_module.deal_cache, "aset", async_setter(stored))
+
+        await scheduler_module.send_daily_update(bot)
+        await asyncio.sleep(0)
+
+        key = scheduler_module.deal_cache_key("us", config_module.config_manager.get_min_discount())
+        # Only rows at or above the discount floor: the unfiltered daily list is not a /cek listing.
+        assert [deal["discount_percent"] for deal in stored[key]] == [80]
 
     async def test_missing_region_is_skipped(self, monkeypatch):
         channel = FakeChannel(channel_id=111)

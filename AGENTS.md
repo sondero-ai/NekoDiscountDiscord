@@ -178,10 +178,12 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
   a 100%-off label on a paid promotion is a discount, not a giveaway.
 - `MIN_DISCOUNT` (operator-set, default 50) filters `/cek`, `/toko` and the genre listing;
   cache keys include the threshold (`min{n}`), and a region change clears the cache because
-  prices carry their currency.
+  prices carry their currency. The key has no limit in it: the entry is the ranked list and
+  the limit is applied on the read, which is why the daily scan can warm it for `/cek`.
 - The daily push uses `UPDATE_HOUR` (default 09:00 WIB). Keys in `config.json` that nothing
-  reads: `CACHE_TTL`, `CACHE_CLEANUP_DAYS`, `DEFAULT_REGION`, `AUTO_PROMO_TIME`,
-  `DEBUG_MODE`, `DEBUG_INTERVAL`, `LOG_LEVEL` (see `docs/CONFIGURATION.md`).
+  reads: `CACHE_CLEANUP_DAYS`, `DEFAULT_REGION`, `AUTO_PROMO_TIME`,
+  `DEBUG_MODE`, `DEBUG_INTERVAL`, `LOG_LEVEL` (see `docs/CONFIGURATION.md`). `CACHE_TTL` is
+  read at boot and handed to the cache singleton.
 
 ## More detail
 

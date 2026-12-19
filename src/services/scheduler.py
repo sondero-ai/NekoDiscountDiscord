@@ -5,11 +5,11 @@ import discord
 
 from src.locales import get_message
 from src.services.cache import deal_cache
-from src.services.deal_pipeline import fetch_deals
+from src.services.deal_pipeline import deal_cache_key, fetch_deals
 from src.services.notification_formatter import deal_row, store_emoji
 from src.utils.config_manager import config_manager
 from src.utils.discord_webhook import webhook_manager
-from src.utils.logger import logger
+from src.utils.logger import log_event, logger
 
 # Running background tasks keyed by name
 scheduled_tasks: dict[str, asyncio.Task[None]] = {}
@@ -81,6 +81,21 @@ async def daily_update_loop(bot: discord.Client) -> None:
         asyncio.create_task(daily_update_loop(bot))
 
 
+async def _warm_browse_cache(region: str, deals: list[dict], min_discount: int) -> None:
+    """Store the ``/cek`` listing for ``region`` from the rows the daily scan already holds.
+
+    The daily push is unfiltered, so it cannot write the /cek key itself. One filter pass
+    over the fetched rows (no extra store request) means the first /cek after the push is
+    a cache hit instead of another three second scan. The key layout comes from the
+    pipeline, so the command and this warm always agree on it.
+    """
+    browsable = [deal for deal in deals if deal.get("discount_percent", 0) >= min_discount]
+    if not browsable:
+        return
+    await deal_cache.aset(deal_cache_key(region, min_discount), browsable)
+    log_event(logger, "browse_cache_warmed", region=region, deals=len(browsable))
+
+
 async def send_daily_update(bot: discord.Client) -> None:
     """Send the daily update to all subscribed channels"""
     try:
@@ -96,12 +111,19 @@ async def send_daily_update(bot: discord.Client) -> None:
 
         # Default scan limit
         scan_limit = config_manager.config.get("SCAN_LIMIT", 25)
+        min_discount = config_manager.get_min_discount()
 
         # Fetch deals for each region
         for region in ["us", "id"]:
             try:
                 deals = await fetch_deals(region=region, limit=scan_limit)
                 if deals:
+                    # Warm the /cek listing before the daily sort reorders the shared list:
+                    # the pipeline's tier-then-discount order is what a cold /cek would store.
+                    try:
+                        await _warm_browse_cache(region, deals, min_discount)
+                    except Exception as e:
+                        logger.warning(f"⚠️ Gagal mengisi cache /cek untuk region {region}: {e}")
                     # Sort by discount percentage
                     deals.sort(key=lambda x: x.get("discount_percent", 0), reverse=True)
                     region_deals[region] = deals

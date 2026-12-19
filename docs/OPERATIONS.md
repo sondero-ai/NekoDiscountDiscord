@@ -189,7 +189,9 @@ and closes inside two ticks (30 minutes) can be missed. The daily push remains t
 | `<store>_fetch_failed` | that store raised `StoreError`; the other stores still returned data |
 | `deals_by_store` | per-store counts after enrichment |
 | `deal_filter_applied` | `search_term` / `genre` / `min_discount` / `tier` filter, matched vs total |
-| `cache_hit` / `cache_miss` / `cache_stored` | cache decisions, with key and deal count |
+| `cache_hit` / `cache_miss` / `cache_stored` | cache decisions, with key and deal count; the stored entry is the ranked list before the caller's limit |
+| `cache_ttl_applied` | `CACHE_TTL` from the config was handed to the cache at boot |
+| `browse_cache_warmed` | the daily scan filled the `/cek` key for a region from the rows it already held |
 | `cache_recovered` | the sqlite file was corrupt, quarantined and rebuilt |
 | `price_history_loaded` | the history file was read at boot (also says how many regions) |
 | `price_history_recorded` | a scan was appended: `points` added, `games` tracked |

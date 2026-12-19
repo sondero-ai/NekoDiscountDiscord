@@ -105,6 +105,16 @@ def sanitize_cache_key(key):
     return key
 
 
+def deal_cache_key(region, min_discount, tier="all"):
+    """Cache key for a browsable listing (``/cek`` and friends).
+
+    Region, discount floor and tier are part of the key; the row limit is not, because
+    the pipeline caches the whole ranked list and slices it per request. Keeping the
+    layout in one place stops the command and the daily cache warm from drifting apart.
+    """
+    return sanitize_cache_key(f"all_deals:{region}:min{min_discount}:tier{tier}")
+
+
 async def fetch_deals(
     region="us",
     store_filter=None,
@@ -148,6 +158,11 @@ async def fetch_deals(
             # sqlite IO is blocking: keep it off the event loop
             cached_data = await deal_cache.aget(cache_key)
             if cached_data:
+                # The entry holds the whole ranked list; the caller's limit is applied here
+                # so one entry answers every limit (a limit-less key used to store an
+                # already truncated list and starve the next, larger request).
+                if limit and len(cached_data) > limit:
+                    cached_data = cached_data[:limit]
                 log_event(logger, "cache_hit", key=cache_key, deals=len(cached_data))
                 return cached_data
 
@@ -287,15 +302,16 @@ async def fetch_deals(
 
         log_event(logger, "deals_by_store", counts=store_counts)
 
-        # Limit results
-        if limit and len(all_deals) > limit:
-            log_event(logger, "deals_limited", before=len(all_deals), limit=limit)
-            all_deals = all_deals[:limit]
-
-        # Cache the results
+        # Cache the ranked list before the caller's limit slice: the key carries region,
+        # discount and tier but not the limit, so one entry has to serve every limit.
         if cache_key and all_deals:
             await deal_cache.aset(cache_key, all_deals)
             log_event(logger, "cache_stored", key=cache_key, deals=len(all_deals))
+
+        # Limit results for this caller
+        if limit and len(all_deals) > limit:
+            log_event(logger, "deals_limited", before=len(all_deals), limit=limit)
+            all_deals = all_deals[:limit]
 
         return all_deals
 

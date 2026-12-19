@@ -9,7 +9,7 @@ from discord.ext import commands
 from src.constants.colors import EmbedColors
 from src.locales import get_count_message, get_message
 from src.services.deal_filters import is_free_deal
-from src.services.deal_pipeline import fetch_deals
+from src.services.deal_pipeline import deal_cache_key, fetch_deals
 from src.services.notification_formatter import deal_row
 from src.ui.pagination import PaginationView
 from src.utils.config_manager import config_manager
@@ -188,7 +188,7 @@ class DealCog(commands.Cog):
             # /setdiscount change is not served from a stale cache entry)
             min_discount = config_manager.get_min_discount()
             tier_value = tier.value if tier else "all"
-            cache_key = f"all_deals:{region}:min{min_discount}:tier{tier_value}"
+            cache_key = deal_cache_key(region, min_discount, tier_value)
 
             # Create task for fetching
             fetch_task = asyncio.create_task(

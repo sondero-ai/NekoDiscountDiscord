@@ -302,6 +302,32 @@ class TestFetchDeals:
 
         assert "all_deals_us" in stored
 
+    async def test_cache_hit_applies_the_requested_limit(self, monkeypatch):
+        # The entry is the full ranked list; a hit must still honour the caller's limit,
+        # otherwise a small /cek would serve a larger one a truncated list.
+        cached = [{"title": f"Game {index}", "store": "Steam", "price": "$1"} for index in range(5)]
+        store = FakeStore(sample_deals(1))
+        monkeypatch.setattr(pipeline_module, "SteamClient", lambda store=store: store)
+        monkeypatch.setattr(cache_module.deal_cache, "aget", async_getter(cached))
+
+        deals = await pipeline_module.fetch_deals(cache_key="all_deals:us", limit=2)
+
+        assert [deal["title"] for deal in deals] == ["Game 0", "Game 1"]
+        assert store.calls == []
+
+    async def test_cache_stores_the_list_before_the_limit_slice(self, monkeypatch):
+        stored = {}
+        monkeypatch.setattr(cache_module.deal_cache, "aget", async_getter(None))
+        monkeypatch.setattr(cache_module.deal_cache, "aset", async_setter(stored))
+        monkeypatch.setattr(pipeline_module, "SteamClient", lambda store=FakeStore(sample_deals(6, ("Steam",))): store)
+        monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=FakeStore(): store)
+        monkeypatch.setattr(pipeline_module, "GogClient", lambda store=FakeStore(): store)
+
+        deals = await pipeline_module.fetch_deals(cache_key="all_deals:us", limit=2)
+
+        assert len(deals) == 2
+        assert len(stored["all_deals_us"]) == 6
+
     async def test_store_exception_results_in_empty_list(self, monkeypatch):
         monkeypatch.setattr(pipeline_module, "SteamClient", lambda store=FakeStore(error=RuntimeError("boom")): store)
         monkeypatch.setattr(pipeline_module, "EpicClient", lambda store=FakeStore(): store)

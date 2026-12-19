@@ -17,7 +17,9 @@ from discord import app_commands
 from discord.ext import commands
 
 from src.constants.colors import EmbedColors
+from src.constants.defaults import DEFAULTS
 from src.constants.emojis import Emojis
+from src.services.cache import deal_cache
 from src.utils.config_manager import config_manager
 from src.utils.embed_styles import BOT_ICON_URL, DIVIDER
 from src.utils.heartbeat import start_heartbeat_loop, write_heartbeat
@@ -70,6 +72,11 @@ class NekoBot(commands.Bot):
                 logger.info(f"📝 Discord logging enabled for channel ID {admin_channel_id}")
             else:
                 logger.warning("⚠️ Admin channel ID not configured. Discord logging disabled.")
+
+            # The cache singleton defaults to 15 minutes; CACHE_TTL in the config was never
+            # read, so every /cek after a quiet quarter hour paid a full store scan.
+            deal_cache.ttl_seconds = int(config_manager.config.get("CACHE_TTL", DEFAULTS.CACHE_TTL_SECONDS))
+            log_event(logger, "cache_ttl_applied", ttl_seconds=deal_cache.ttl_seconds)
 
             # Initialize theme from config
             theme_name = config_manager.config.get("UI_THEME", "colorful")

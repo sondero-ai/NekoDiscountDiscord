@@ -72,7 +72,7 @@ class TestDealCog:
 
         assert recorder[0]["kwargs"]["tier_filter"] == "S"
         # A filtered result must not be served to an unfiltered request.
-        assert recorder[0]["kwargs"]["cache_key"].endswith(":tierS")
+        assert recorder[0]["kwargs"]["cache_key"].endswith("_tierS")
 
         summary = interaction.followup.messages[-1]["kwargs"]["view"].embeds[0]
         assert "**S**" in summary.fields[0].value
@@ -86,7 +86,7 @@ class TestDealCog:
         await call_command(deal_cog_module.DealCog.cek, cog, interaction, limit=5)
 
         assert recorder[0]["kwargs"]["tier_filter"] == "all"
-        assert recorder[0]["kwargs"]["cache_key"].endswith(":tierall")
+        assert recorder[0]["kwargs"]["cache_key"].endswith("_tierall")
 
         embeds = interaction.followup.messages[-1]["kwargs"]["view"].embeds
         assert "Tier" not in embeds[0].fields[0].value
