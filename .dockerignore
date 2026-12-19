@@ -5,6 +5,7 @@ __pycache__
 *.pyc
 logs
 .env
+data
 cache_data.xlsx
 tests
 tools

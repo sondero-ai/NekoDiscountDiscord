@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **The repo is ready to be public.** History rewritten (`git filter-repo`) to drop runtime
+  state that the first commit had carried — `config.json`, `global_settings.json`,
+  `user_settings.json`, `wishlists.json`, `logs/bot.log`, `cache_data.xlsx` and every
+  `__pycache__/*.pyc` — so the old commits no longer publish user and channel IDs. Tracked
+  files use `/opt/neko-discount` and `User=neko` instead of a personal home directory, the
+  giveaway unit carries a placeholder channel id, and the README, `LICENSE`, `SECURITY.md`
+  and the docs index were rewritten. `clear_cache.py` now calls `deal_cache.clear_all()`
+  (it still imported the removed Excel cache), `configuration_guide.md` is gone (it described
+  the Excel cache and `.env` keys nothing reads), the design notes live under `docs/design/`,
+  and the Dockerfile no longer copies state files that are not in the repo.
 - **`/cek` serves every limit from one cache entry, and the daily scan warms it.** The cache
   key carried the region, discount floor and tier but not the limit, while the pipeline stored
   the list after the caller's limit slice: `/cek limit=20` cached 20 rows under

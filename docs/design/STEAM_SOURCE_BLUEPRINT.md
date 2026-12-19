@@ -154,7 +154,7 @@ independently revertable. Numbered `Pn-m` = priority / package.
 **Why:** the blueprint's numbers must be re-runnable by the operator, not taken on trust.
 
 **Changes:** commit `tools/probe_steam_source.py` (the current scratch probe, cleaned: CLI args for
-region/sort, `--json` output, no network mocking) plus `docs/STEAM_SOURCE_BLUEPRINT.md`.
+region/sort, `--json` output, no network mocking) plus `docs/design/STEAM_SOURCE_BLUEPRINT.md`.
 
 **Acceptance:** `NEKO_DATA_DIR=... .venv/bin/python tools/probe_steam_source.py --region id --json`
 prints the current-vs-search comparison and exits 0. No change to `src/`.
@@ -385,8 +385,8 @@ dedupes by app id against `$NEKO_DATA_DIR/free_giveaway_state.json` (atomic writ
 and posts as **NekoDiscount** into `#promoneko` (`FREE_GIVEAWAY_CHANNEL`) through the bot REST API;
 a canonical `FREE_GIVEAWAY_WEBHOOK` takes precedence when set. `neko-free-giveaway.timer` runs the
 unit every 30 minutes (`OnCalendar=*:0/30`). A dry run prints and writes nothing, so it cannot
-swallow a giveaway. Verified live on 2026-11-05: tick 1 posted `app_id 4693960` (message
-`1567810142609739816` in `#promoneko`, author NekoDiscount), state recorded it, tick 2 logged
+swallow a giveaway. Verified live on 2026-11-05: tick 1 posted `app_id 4693960` (author NekoDiscount), state
+recorded it, tick 2 logged
 `new=0` and posted nothing. Gotcha found on the way: Discord's edge answers HTTP 403
 `error code: 1010` to urllib's default User-Agent, so the module sends a real one. Tests:
 `tests/test_free_giveaway_watch.py` (27 cases, no network).

@@ -474,7 +474,8 @@ class TestAdminCog:
 
 
 class TestFeedbackCog:
-    ADMIN_ID = int(feedback_cog_module.ADMIN_USER_ID)
+    # The shared fixture makes user "1" the operator (ADMIN_IDS) for every test.
+    ADMIN_ID = 1
 
     async def test_viewfeedback_requires_admin(self):
         interaction = FakeInteraction()
@@ -485,7 +486,7 @@ class TestFeedbackCog:
         assert interaction.followup.messages
 
     async def test_viewfeedback_without_data(self, monkeypatch):
-        interaction = FakeInteraction(user=FakeUser(user_id=self.ADMIN_ID))
+        interaction = FakeInteraction(user=FakeUser(user_id=self.ADMIN_ID), guild=FakeGuild())
         cog = feedback_cog_module.FeedbackCommandsCog(FakeBot())
         monkeypatch.setattr(cache_module.deal_cache, "aget", async_getter(None))
 
@@ -494,7 +495,7 @@ class TestFeedbackCog:
         assert interaction.followup.messages
 
     async def test_viewfeedback_paginates(self, monkeypatch):
-        interaction = FakeInteraction(user=FakeUser(user_id=self.ADMIN_ID))
+        interaction = FakeInteraction(user=FakeUser(user_id=self.ADMIN_ID), guild=FakeGuild())
         cog = feedback_cog_module.FeedbackCommandsCog(FakeBot())
         entries = [
             {
@@ -513,7 +514,7 @@ class TestFeedbackCog:
         assert interaction.followup.messages[-1]["kwargs"]["view"].total_pages == 2
 
     async def test_exportfeedback_without_data(self, monkeypatch):
-        interaction = FakeInteraction(user=FakeUser(user_id=self.ADMIN_ID))
+        interaction = FakeInteraction(user=FakeUser(user_id=self.ADMIN_ID), guild=FakeGuild())
         cog = feedback_cog_module.FeedbackCommandsCog(FakeBot())
         monkeypatch.setattr(cache_module.deal_cache, "aget", async_getter(None))
 
@@ -522,7 +523,7 @@ class TestFeedbackCog:
         assert interaction.followup.messages
 
     async def test_exportfeedback_creates_csv(self, monkeypatch):
-        interaction = FakeInteraction(user=FakeUser(user_id=self.ADMIN_ID))
+        interaction = FakeInteraction(user=FakeUser(user_id=self.ADMIN_ID), guild=FakeGuild())
         cog = feedback_cog_module.FeedbackCommandsCog(FakeBot())
         monkeypatch.setattr(
             cache_module.deal_cache,

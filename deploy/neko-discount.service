@@ -8,13 +8,13 @@ OnFailure=neko-discount-alert.service
 
 [Service]
 Type=simple
-User=boxd
-Group=boxd
-WorkingDirectory=/home/boxd/projects/neko-discount
+User=neko
+Group=neko
+WorkingDirectory=/opt/neko-discount
 Environment=TZ=Asia/Jakarta
 Environment=PYTHONUNBUFFERED=1
-Environment=NEKO_DATA_DIR=/home/boxd/projects/neko-discount/data
-ExecStart=/home/boxd/projects/neko-discount/.venv/bin/python main.py
+Environment=NEKO_DATA_DIR=/opt/neko-discount/data
+ExecStart=/opt/neko-discount/.venv/bin/python main.py
 Restart=always
 RestartSec=10
 StandardOutput=journal

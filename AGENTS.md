@@ -8,15 +8,15 @@ context file over the configured cap (20k chars minimum).
 
 `NekoDiscount` — a single-process Discord bot that scrapes Steam, Epic Games Store and GOG
 for discounts and free games, caches the result, and serves it through 39 slash commands
-plus a daily push into subscribed channels. Private repo: `sondero-ai/NekoDiscountDiscord`,
-branch `main`, bot identity `NekoDiscount#5192`.
+plus a daily push into subscribed channels. Repo `sondero-ai/NekoDiscountDiscord`, branch
+`main`, bot identity `NekoDiscount#5192`.
 
 ## Environment
 
 - Python **3.12** via `uv` in `.venv/` — 3.13+ breaks the dev extras pin. Never use system
   `python3` for project commands.
 - Entry point `main.py`; the bot runs under systemd unit `neko-discount.service`
-  (`User=boxd`, `TZ=Asia/Jakarta`, `Environment=NEKO_DATA_DIR=<project>/data`).
+  (`User=neko`, `TZ=Asia/Jakarta`, `Environment=NEKO_DATA_DIR=<project>/data`).
 - Secrets live in `.env` (`DISCORD_TOKEN` only, mode 600). Settings live in
   `data/config.json` — never put a credential there.
 - Runtime state (`config.json`, `user_settings.json`, `wishlists.json`, `feedback.json`,
@@ -74,7 +74,7 @@ tools/                   dump_commands.py, baseline_commands.json, update_store_
 deploy/                  neko-discount.service, neko-free-giveaway.service + .timer,
                          neko-free-giveaway (wrapper installed as /usr/local/bin/)
 docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
-                         REFACTOR_BLUEPRINT, STEAM_SOURCE_BLUEPRINT
+                         design/REFACTOR_BLUEPRINT, design/STEAM_SOURCE_BLUEPRINT
 ```
 
 ## Rules
@@ -138,7 +138,7 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
   The daily push renders the tier through `notification_formatter.format_tier_line`
   (`> ⭐ **Tier**: A · 12.5k reviews`); rows without review data get no line, so GOG/Epic
   output stays unchanged.
-  Rationale and measurements: `docs/STEAM_SOURCE_BLUEPRINT.md`; re-measure with
+  Rationale and measurements: `docs/design/STEAM_SOURCE_BLUEPRINT.md`; re-measure with
   `python tools/probe_steam_source.py --region id`.
 - A Steam row is a giveaway only when the `maxprice=free` search returns it **with** a discount
   block: a zero price without one is free-to-play (Dota 2, CS2), not a 100%-off promo.
@@ -176,7 +176,7 @@ docs/                    ARCHITECTURE, OPERATIONS, CONFIGURATION, CONTRIBUTING,
   the CRLF URL builder in `src/constants/api_endpoints.py` stays untouched.
 - A game is free only when Epic reports `discountPercentage == 0` or `discountPrice == 0`;
   a 100%-off label on a paid promotion is a discount, not a giveaway.
-- `MIN_DISCOUNT` (operator-set, default 50) filters `/cek`, `/toko` and the genre listing;
+- `MIN_DISCOUNT` (operator-set, default 50) filters `/cek`, the store commands and the genre listing;
   cache keys include the threshold (`min{n}`), and a region change clears the cache because
   prices carry their currency. The key has no limit in it: the entry is the ranked list and
   the limit is applied on the read, which is why the daily scan can warm it for `/cek`.

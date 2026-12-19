@@ -12,8 +12,8 @@ curl -LsSf https://astral.sh/uv/install.sh | sh    # optional, faster installs
 ## 2. Clone and build
 
 ```bash
-git clone git@github.com:sondero-ai/NekoDiscountDiscord.git /home/boxd/projects/neko-discount
-cd /home/boxd/projects/neko-discount
+git clone git@github.com:sondero-ai/NekoDiscountDiscord.git /opt/neko-discount
+cd /opt/neko-discount
 uv venv --python /usr/bin/python3.12 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 ```
@@ -45,13 +45,13 @@ OnFailure=neko-discount-alert.service
 
 [Service]
 Type=simple
-User=boxd
-Group=boxd
-WorkingDirectory=/home/boxd/projects/neko-discount
+User=neko
+Group=neko
+WorkingDirectory=/opt/neko-discount
 Environment=TZ=Asia/Jakarta
 Environment=PYTHONUNBUFFERED=1
-Environment=NEKO_DATA_DIR=/home/boxd/projects/neko-discount/data
-ExecStart=/home/boxd/projects/neko-discount/.venv/bin/python main.py
+Environment=NEKO_DATA_DIR=/opt/neko-discount/data
+ExecStart=/opt/neko-discount/.venv/bin/python main.py
 Restart=always
 RestartSec=10
 StandardOutput=journal
@@ -73,7 +73,7 @@ naive `datetime.now()`. Without it, 09:00 becomes 09:00 UTC (16:00 WIB).
 
 `NEKO_DATA_DIR` is where every runtime state file lives (`config.json`,
 `user_settings.json`, `global_settings.json`, `wishlists.json`, `feedback.json`,
-`cache_data.xlsx`, `price_history.json`). It defaults to `<project>/data`, so the bot
+`deals_cache.sqlite3`, `price_history.json`). It defaults to `<project>/data`, so the bot
 can be started from any working directory. On first start the bot moves any state files
 it finds in the working directory into `NEKO_DATA_DIR`, keeping a timestamped copy under
 `data/backup-<timestamp>/`, and logs one line per file. If a file exists in both places
@@ -117,7 +117,7 @@ deal command returns results from more than one store.
 ## 6. Upgrade
 
 ```bash
-cd /home/boxd/projects/neko-discount
+cd /opt/neko-discount
 git pull
 uv pip install --python .venv/bin/python -r requirements.txt   # only if deps changed
 sudo systemctl restart neko-discount
@@ -158,5 +158,5 @@ The unit above is the production path. For another host:
 ```bash
 docker build -t neko-discount-bot .
 docker run -d --name neko-discount --env-file .env -e TZ=Asia/Jakarta \
-  -v "$PWD/logs:/app/logs" -v "$PWD/cache_data.xlsx:/app/cache_data.xlsx" neko-discount-bot
+  -v "$PWD/logs:/app/logs" -v "$PWD/data:/app/data" neko-discount-bot
 ```

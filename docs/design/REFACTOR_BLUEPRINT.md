@@ -233,7 +233,7 @@ warning and reconciled from the backup; that log line is the operational tripwir
 3. Startup calls `migrate_legacy_files()` once: if `./config.json` exists and
    `data/config.json` does not, move it and log `config_migrated`.
 4. `.gitignore` already covers the files; add `data/`.
-5. systemd unit: add `Environment=NEKO_DATA_DIR=/home/boxd/projects/neko-discount/data`.
+5. systemd unit: add `Environment=NEKO_DATA_DIR=/opt/neko-discount/data`.
 
 **Acceptance**
 

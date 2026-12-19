@@ -179,10 +179,10 @@ Precedence: environment (`.env`) → `config.json` → `src/constants/defaults.p
 | Path | Purpose | Committed |
 |------|---------|-----------|
 | `.env` | `DISCORD_TOKEN`, optional overrides | no (mode 600) |
-| `config.json` | runtime settings, subscriptions, leaderboard | yes |
-| `global_settings.json` | per-user notification subscriptions | yes |
-| `user_settings.json`, `wishlists.json` | per-user preferences and wishlists | yes |
-| `cache_data.xlsx` | deal cache (one sheet per cache key, TTL 1h) | no |
+| `data/config.json` | runtime settings, subscriptions, leaderboard | no |
+| `data/global_settings.json` | per-user notification subscriptions | no |
+| `data/user_settings.json`, `data/wishlists.json` | per-user preferences and wishlists | no |
+| `data/deals_cache.sqlite3` | deal cache (one row per key, `CACHE_TTL`) | no |
 | `logs/bot.log` | rotating file log | no |
 
 `DISCORD_TOKEN` is read from the environment only; an empty value aborts startup

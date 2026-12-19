@@ -2,8 +2,8 @@
 
 Runbook for the bot on the VPS. Everything here assumes:
 
-- project root `/home/boxd/projects/neko-discount`
-- systemd unit `neko-discount.service`, `User=boxd`, `TZ=Asia/Jakarta`
+- project root `/opt/neko-discount`
+- systemd unit `neko-discount.service`, `User=neko`, `TZ=Asia/Jakarta`
 - state in `data/` (`NEKO_DATA_DIR`), logs in `logs/bot.log` and the journal
 - `logs/bot.log` rotates at 5 MiB into `bot.log.1` … `bot.log.5` (`RotatingFileHandler`);
   `NEKO_LOG_DIR` moves the file (the tests and the offline tools point it at a temporary
@@ -32,7 +32,7 @@ cause rather than stopping the unit.
 ## Health checks
 
 ```bash
-NEKO_DATA_DIR=/home/boxd/projects/neko-discount/data .venv/bin/python -m src.healthcheck
+NEKO_DATA_DIR=/opt/neko-discount/data .venv/bin/python -m src.healthcheck
 ```
 
 Exit 0 means healthy, exit 1 means at least one check failed; the human output prints one
@@ -56,7 +56,7 @@ broken bot.
 
 Measured 2026-11-12: 36% of new outbound connections fail, at both the routing layer
 (`Errno 101 Network is unreachable`) and the resolver (`Errno -3`), in bursts from 2s to
-12s. It is a property of the boxd microVM's egress, not of the bot or of any store.
+12s. It is a property of this host's egress, not of the bot or of any store.
 
 Two things absorb it:
 
@@ -105,9 +105,8 @@ dead unit independently of the cron job.
   workflow again instead. Retries are counted in the state file (every dispatch resets the
   run's own attempt counter, so that counter cannot bound the loop) and throttled by a
   10-minute cooldown, with at most 3 retries;
-- it posts to Discord (webhook `Kukuru CI watcher` in `#cron-jobs`, URL in
-  `/etc/neko-discount-alert.env`) only when it acts, when CI goes green, or when it gives
-  up after 3 retries. State lives in `~/.hermes/cache/gh-ci-watch-state.json`.
+- it posts to a Discord webhook (URL in `/etc/neko-discount-alert.env`) only when it acts, when CI goes green, or when it gives
+  up after 3 retries. State lives in the path `CI_WATCH_STATE` points at.
 
 `CI_WATCH_GH`, `CI_WATCH_STATUS`, `CI_WATCH_STATE` and `CI_WATCH_NO_NOTIFY` override the
 gh binary, the platform status, the state file and the webhook, which is how
@@ -135,12 +134,12 @@ re-dispatch is rejected: `gh auth refresh -h github.com -s workflow`.
 poll; `neko-free-giveaway.timer` runs it **every 30 minutes** (systemd, `OnCalendar=*:0/30`,
 `AccuracySec=1min`, `RandomizedDelaySec=2min`).
 
-- `neko-free-giveaway.service` — `Type=oneshot`, `User=boxd`, `TZ=Asia/Jakarta`,
-  `NEKO_DATA_DIR` pinned, `EnvironmentFile=/home/boxd/projects/neko-discount/.env` (the bot
+- `neko-free-giveaway.service` — `Type=oneshot`, `User=neko`, `TZ=Asia/Jakarta`,
+  `NEKO_DATA_DIR` pinned, `EnvironmentFile=/opt/neko-discount/.env` (the bot
   token, mode 600 — never printed, never in the journal), wrapper
   `/usr/local/bin/neko-free-giveaway`, `ExecStart=/usr/local/bin/neko-free-giveaway --live`.
-- Target channel is pinned in the unit (`FREE_GIVEAWAY_CHANNEL=1567791963397165157`,
-  `#promoneko`) and the message is posted **as NekoDiscount**, so it sits with the daily
+- Target channel is pinned in the unit (`FREE_GIVEAWAY_CHANNEL`,
+  a placeholder in the repo copy) and the message is posted **as NekoDiscount**, so it sits with the daily
   push. Set `FREE_GIVEAWAY_WEBHOOK` instead to post through a webhook.
 - State: `data/free_giveaway_state.json` (`NEKO_DATA_DIR`), keyed by Steam app id, pruned
   after 120 days, replaced atomically. A dry run never touches it, so a dry run cannot
@@ -160,7 +159,7 @@ systemctl list-timers neko-free-giveaway.timer
 sudo systemctl start neko-free-giveaway.service          # one live tick now
 journalctl -u neko-free-giveaway.service -n 20 -o cat
 sudo systemctl disable --now neko-free-giveaway.timer    # stop the schedule
-/home/boxd/projects/neko-discount/.venv/bin/python -m tools.free_giveaway_watch --json   # dry run
+/opt/neko-discount/.venv/bin/python -m tools.free_giveaway_watch --json   # dry run
 ```
 
 **Discord REST gotcha:** the API's edge answers HTTP 403 `error code: 1010` to urllib's
@@ -233,7 +232,7 @@ sudo journalctl -u neko-discount --since "1 hour ago" --no-pager | grep -E 'fetc
 The token lives only in `.env` (mode 600), never in `config.json`.
 
 ```bash
-cd /home/boxd/projects/neko-discount
+cd /opt/neko-discount
 read -rs NEW_TOKEN            # paste, no echo, no shell history
 python3 - "$NEW_TOKEN" <<'PY'
 import pathlib, sys
@@ -259,7 +258,7 @@ all-time-low notification need a cheaper point than today's to compare against, 
 mutes them for at least a day.
 
 ```bash
-tar czf ~/neko-state-$(date +%F).tgz -C /home/boxd/projects/neko-discount/data \
+tar czf ~/neko-state-$(date +%F).tgz -C /opt/neko-discount/data \
   config.json user_settings.json global_settings.json wishlists.json feedback.json price_history.json \
   notification_state.json free_giveaway_state.json
 ```
@@ -270,4 +269,4 @@ Stop the unit before restoring, and keep the previous `data/` as
 Those migration directories are one-off: each one holds files the migration moved out of the
 working directory, and the migration does not recreate it once the file is gone. They can be
 pruned once the `data/` copies are confirmed; the first set was archived to
-`/home/boxd/neko-state-backups-2026-11-05.tgz` and removed.
+`/var/backups/neko-state-2026-11-05.tgz` and removed.

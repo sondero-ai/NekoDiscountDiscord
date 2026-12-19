@@ -10,7 +10,7 @@ from src.services.cache import deal_cache
 from src.ui.pagination import PaginationView
 from src.utils.config_manager import config_manager
 from src.utils.logger import logger
-from src.utils.security import send_permission_error
+from src.utils.security import check_global_permissions, send_permission_error
 from src.utils.theme_manager import get_theme
 
 
@@ -23,10 +23,6 @@ def _feedback_to_csv(feedback_list):
     for entry in feedback_list:
         writer.writerow({column: entry.get(column, "") for column in columns})
     return buffer.getvalue()
-
-
-# Define the admin user ID
-ADMIN_USER_ID = "619038954154360853"
 
 
 class FeedbackCommandsCog(commands.Cog):
@@ -49,9 +45,8 @@ class FeedbackCommandsCog(commands.Cog):
             )
             await interaction.response.defer(thinking=True, ephemeral=True)
 
-            # Check if user is the specific admin
-            if str(interaction.user.id) != ADMIN_USER_ID:
-                logger.warning(f"⚠️ User {interaction.user.id} attempted to use /viewfeedback without permission")
+            # Same gate as every other global command: ADMIN_IDS, or guild admins when empty
+            if not await check_global_permissions(interaction, "administrator"):
                 await send_permission_error(interaction)
                 return
 
@@ -133,9 +128,8 @@ class FeedbackCommandsCog(commands.Cog):
             logger.info(f"🔍 User {interaction.user.id} menjalankan command /exportfeedback")
             await interaction.response.defer(thinking=True, ephemeral=True)
 
-            # Check if user is the specific admin
-            if str(interaction.user.id) != ADMIN_USER_ID:
-                logger.warning(f"⚠️ User {interaction.user.id} attempted to use /exportfeedback without permission")
+            # Same gate as every other global command: ADMIN_IDS, or guild admins when empty
+            if not await check_global_permissions(interaction, "administrator"):
                 await send_permission_error(interaction)
                 return
 

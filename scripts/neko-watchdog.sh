@@ -17,7 +17,7 @@
 set -uo pipefail
 
 SERVICE="neko-discount"
-PROJECT_DIR="/home/boxd/projects/neko-discount"
+PROJECT_DIR="/opt/neko-discount"
 UNIT="/etc/systemd/system/${SERVICE}.service"
 PYTHON="${PROJECT_DIR}/.venv/bin/python"
 RECHECK_DELAY_SECONDS="${RECHECK_DELAY_SECONDS:-25}"

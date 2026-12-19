@@ -1,6 +1,8 @@
 {
-  "_comment": "See README.md for detailed config field explanations.",
+  "_comment": "Template copied to data/config.json on first start. Every key is documented in docs/CONFIGURATION.md.",
   "CHANNEL_ID": [],
+  "ADMIN_IDS": [],
+  "ADMIN_CHANNEL_ID": null,
   "MIN_DISCOUNT": 50,
   "SCAN_LIMIT": 100,
   "CACHE_TTL": 3600,
@@ -10,13 +12,14 @@
   "DEBUG_INTERVAL": 300,
   "AUTO_PROMO_TIME": "09:00",
   "DEFAULT_REGION": "id",
-  "ADMIN_CHANNEL_ID": null,
-  "VERSION": "1.2.0",
+  "VERSION": "2.1.0",
   "LOG_LEVEL": "INFO",
   "RATE_LIMIT": {
     "GLOBAL_REQUESTS_PER_MINUTE": 30,
     "USER_REQUESTS_PER_MINUTE": 10,
     "COMMAND_COOLDOWN_SECONDS": 3
   },
-  "USER_LANGUAGES": {}
+  "USER_LANGUAGES": {},
+  "SUBSCRIBED_CHANNELS": {},
+  "WEBHOOKS": {}
 }

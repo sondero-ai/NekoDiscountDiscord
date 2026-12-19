@@ -5,5 +5,5 @@
 #   /usr/local/bin/neko-free-giveaway            # dry run: prints, posts nothing
 set -uo pipefail
 
-cd /home/boxd/projects/neko-discount || exit 1
+cd /opt/neko-discount || exit 1
 exec .venv/bin/python -m tools.free_giveaway_watch "$@"
